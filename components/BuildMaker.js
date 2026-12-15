@@ -261,6 +261,7 @@ autoScrollRafRef.current = null;
 setDrag(null);
 if (!d.active) return;
 suppressClickRef.current = Date.now() + 300;
+if (apply) d.drop = hitTestDrop(e.clientX, e.clientY, d) || d.drop;
 if (!apply || !d.drop) return;
 if (d.type === "section" && d.drop.kind === "section") {
 setSections((prev) => reorderSection(prev, d.sectionId, d.drop.index));
@@ -682,7 +683,9 @@ onClick={(e) => { e.stopPropagation(); removeItem(item.id);}}
 <span className="item-drop-line" />
 )}
 {section.items.length === 0 && (
-<span className="muted">ショップからアイテムを追加</span>
+<span className={`section-empty-drop ${drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id? "drop-over": ""}`}>
+{drag?.active && drag.type !== "section"? "ここにドロップで追加": "ショップからアイテムを追加（ここへドロップでも追加）"}
+</span>
 )}
 </div>
 </div>

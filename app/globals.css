@@ -507,3 +507,13 @@ body:has(.builder-app) .site-footer { display: none; }
   rotate: 2deg;
 }
 .drag-ghost img { width: 34px; height: 34px; object-fit: contain; }
+.section-empty-drop {
+  flex: 1; min-height: 64px; display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 10px; font-size: 13px; color: var(--muted);
+  border: 1px dashed rgba(201, 162, 75, .35); border-radius: 2px;
+  background: rgba(201, 162, 75, .04); transition: all .12s;
+}
+.section-empty-drop.drop-over {
+  color: var(--brass-light); border-color: var(--brass); border-style: solid;
+  background: rgba(201, 162, 75, .14); box-shadow: inset 0 0 24px rgba(201, 162, 75, .12);
+}
