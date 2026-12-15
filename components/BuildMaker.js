@@ -20,11 +20,12 @@ items: [],
 };
 }
 function defaultSections() {
+// 固定ID: サーバー/クライアントでIDがずれるとドラッグのドロップ判定が合わなくなる
 return [
-newSection("EARLY"),
-newSection("MID"),
-newSection("LATE"),
-newSection("OPTIONAL", true),
+{ ...newSection("EARLY"), id: "section-early"},
+{ ...newSection("MID"), id: "section-mid"},
+{ ...newSection("LATE"), id: "section-late"},
+{ ...newSection("OPTIONAL", true), id: "section-optional"},
 ];
 }
 
