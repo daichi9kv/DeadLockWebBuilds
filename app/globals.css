@@ -364,10 +364,9 @@ body:has(.builder-app) .site-footer { display: none; }
 .builder-app h1 { font-size: 19px; margin: 0; white-space: nowrap; }
 .builder-app h1::after { display: none; }
 .builder-top {
-  flex: none; flex-wrap: nowrap; gap: 8px; margin: 0; align-items: center;
-  overflow-x: auto; scrollbar-width: none; padding-bottom: 1px;
+  flex: none; flex-wrap: wrap; gap: 8px; margin: 0; align-items: center;
+  overflow: visible; padding-bottom: 1px; position: relative; z-index: 60;
 }
-.builder-top::-webkit-scrollbar { display: none; }
 .builder-top .btn { padding: 6px 12px; white-space: nowrap; }
 .builder-top input[type="text"] { padding: 6px 10px; min-width: 150px; flex: 0 1 240px; }
 .hero-menu { position: relative; flex: none; }
