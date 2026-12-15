@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/patch-notes", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/catalog", "schedule": "30 3 * * *" }
+  ]
+}

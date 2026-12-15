@@ -1,0 +1,698 @@
+"use client";
+
+import { useEffect, useMemo, useState} from "react";
+import { buildStorage} from "../lib/storage.js";
+import { encodeBuildCode, decodeBuildCode, fetchBuildById} from "../lib/build-code.js";
+
+const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
+const PRICE_TIERS = [800, 1600, 3200, 6400];
+
+let sectionSeq = 0;
+function newSection(title = "新しいセクション", optional = false) {
+sectionSeq += 1;
+return {
+id: `section-${Date.now()}-${sectionSeq}`,
+title,
+description: "",
+optional,
+items: [],
+};
+}
+function defaultSections() {
+return [
+newSection("EARLY"),
+newSection("MID"),
+newSection("LATE"),
+newSection("OPTIONAL", true),
+];
+}
+
+export default function BuildMaker({ catalog}) {
+const heroes = catalog.heroes;
+const itemsById = useMemo(
+() => new Map(catalog.items.map((i) => [i.id, i])),
+[catalog.items],
+);
+
+const [heroId, setHeroId] = useState(heroes[0]?.id);
+const hero = heroes.find((h) => h.id === heroId) || heroes[0];
+const [buildId, setBuildId] = useState(null);
+const [name, setName] = useState("無題のビルド");
+const [notes, setNotes] = useState("");
+const [sections, setSections] = useState(defaultSections);
+const [abilityOrder, setAbilityOrder] = useState([]);
+const [targetSectionId, setTargetSectionId] = useState(null);
+const [shopSlot, setShopSlot] = useState("weapon");
+const [search, setSearch] = useState("");
+const [selectedItemId, setSelectedItemId] = useState(null);
+const [mobilePane, setMobilePane] = useState("build"); // build | shop
+const [savedBuilds, setSavedBuilds] = useState([]);
+const [message, setMessage] = useState("");
+const [error, setError] = useState("");
+const [gameCode, setGameCode] = useState("");
+const [importId, setImportId] = useState("");
+const [importCode, setImportCode] = useState("");
+const [busy, setBusy] = useState(false);
+
+const targetSection =
+sections.find((s) => s.id === targetSectionId) || sections[0];
+
+useEffect(() => {
+buildStorage.list().then(setSavedBuilds).catch(() => {});
+}, []);
+
+// ---- 集計 (任意セクションは数えない) ----
+const counted = useMemo(() => {
+const entries = [];
+for (const section of sections) {
+if (section.optional) continue;
+for (const entry of section.items) {
+const item = itemsById.get(entry.itemId);
+if (item) entries.push({ entry, item, section});
+}
+}
+return entries;
+}, [sections, itemsById]);
+
+const totalSouls = counted.reduce((sum, { item}) => sum + item.cost, 0);
+const activeEntries = counted.filter(({ item}) => item.active);
+const activeLabelByItemId = new Map(
+activeEntries.map(({ item}, i) => [item.id, `アクティブ${i + 1}`]),
+);
+
+function investmentFor(slot) {
+const spent = counted
+.filter(({ item}) => item.slot === slot)
+.reduce((sum, { item}) => sum + item.cost, 0);
+const rows = catalog.investment?.[slot] || [];
+let bonus = 0;
+let next = null;
+for (const row of rows) {
+if (spent >= row.threshold) bonus = row.bonus;
+else { next = row; break;}
+}
+return { spent, bonus, next};
+}
+
+const inBuildIds = useMemo(() => {
+const set = new Set();
+for (const section of sections) for (const e of section.items) set.add(e.itemId);
+return set;
+}, [sections]);
+
+function findEntry(itemId) {
+for (const section of sections) {
+const entry = section.items.find((e) => e.itemId === itemId);
+if (entry) return { section, entry};
+}
+return null;
+}
+
+// ---- 操作 ----
+function addItem(item) {
+setSelectedItemId(item.id);
+if (inBuildIds.has(item.id) ||!targetSection) return;
+setSections((prev) =>
+prev.map((s) =>
+s.id === targetSection.id
+? {...s, items: [...s.items, { itemId: item.id, imbueAbilitySlot: null}]}
+: s,
+),
+);
+}
+
+function removeItem(itemId) {
+setSections((prev) =>
+prev.map((s) => ({...s, items: s.items.filter((e) => e.itemId!== itemId)})),
+);
+}
+
+function setImbue(itemId, slot) {
+setSections((prev) =>
+prev.map((s) => ({
+...s,
+items: s.items.map((e) =>
+e.itemId === itemId? {...e, imbueAbilitySlot: slot}: e,
+),
+})),
+);
+}
+
+function updateSection(id, patch) {
+setSections((prev) => prev.map((s) => (s.id === id? {...s,...patch}: s)));
+}
+function moveSection(id, dir) {
+setSections((prev) => {
+const index = prev.findIndex((s) => s.id === id);
+const next = index + dir;
+if (index < 0 || next < 0 || next >= prev.length) return prev;
+const copy = [...prev];
+[copy[index], copy[next]] = [copy[next], copy[index]];
+return copy;
+});
+}
+function moveItem(sectionId, itemId, dir) {
+setSections((prev) =>
+prev.map((s) => {
+if (s.id!== sectionId) return s;
+const index = s.items.findIndex((e) => e.itemId === itemId);
+const next = index + dir;
+if (index < 0 || next < 0 || next >= s.items.length) return s;
+const items = [...s.items];
+[items[index], items[next]] = [items[next], items[index]];
+return {...s, items};
+}),
+);
+}
+
+function currentBuildData() {
+return { name, notes, heroId, sections, abilityOrder};
+}
+function loadBuildData(data, id = null) {
+setBuildId(id);
+setName(data.name || "無題のビルド");
+setNotes(data.notes || "");
+if (data.heroId) setHeroId(data.heroId);
+setSections(
+(data.sections?.length? data.sections: defaultSections()).map((s) => ({
+...newSection(s.title || "セクション", Boolean(s.optional)),
+...s,
+items: s.items || [],
+})),
+);
+setAbilityOrder(data.abilityOrder || []);
+setTargetSectionId(null);
+setSelectedItemId(null);
+}
+
+async function saveBuild() {
+setError("");
+const saved = await buildStorage.save({
+id: buildId,
+name,
+heroId,
+data: currentBuildData(),
+});
+setBuildId(saved.id);
+setSavedBuilds(await buildStorage.list());
+setMessage(`「${name}」を保存しました。`);
+}
+
+async function deleteSaved(id) {
+await buildStorage.remove(id);
+setSavedBuilds(await buildStorage.list());
+if (id === buildId) setBuildId(null);
+}
+
+function buildText() {
+const lines = [` ${hero?.name || ""}`];
+for (const section of sections) {
+lines.push(`\n■ ${section.title}${section.optional? " (任意)": ""}`);
+if (section.description) lines.push(section.description);
+for (const entry of section.items) {
+const item = itemsById.get(entry.itemId);
+if (!item) continue;
+const imbue =
+entry.imbueAbilitySlot && hero
+? ` → ${hero.abilities[entry.imbueAbilitySlot - 1]?.name}`
+: "";
+const active = activeLabelByItemId.get(item.id);
+lines.push(
+`- ${item.name} ($${item.cost.toLocaleString()})${active? ` [${active}]`: ""}${imbue}`,
+);
+}
+}
+if (abilityOrder.length && hero) {
+lines.push(
+`\nアビリティ取得順: ${abilityOrder
+.map((slot) => hero.abilities[slot - 1]?.name)
+.join(" → ")}`,
+);
+}
+lines.push(`\n合計 ${totalSouls.toLocaleString()} souls / ${counted.length} スロット`);
+if (notes) lines.push(`\n${notes}`);
+return lines.join("\n");
+}
+
+async function copyText(text, okMessage) {
+try {
+await navigator.clipboard.writeText(text);
+setMessage(okMessage);
+setError("");
+} catch {
+setError("コピーできませんでした。テキストを選択して手動でコピーしてください。");
+}
+}
+
+// ---- ゲーム連携 ----
+function generateGameCode() {
+setError("");
+try {
+const code = encodeBuildCode(currentBuildData(), catalog);
+setGameCode(code);
+return code;
+} catch (e) {
+setError(`ゲーム用コードを生成できませんでした: ${e.message}`);
+return "";
+}
+}
+async function copyGameCode() {
+const code = gameCode || generateGameCode();
+if (code) {
+await copyText(
+code,
+"ゲーム用コードをコピーしました。ゲーム内で Build Browser → Create new Build → Paste Build で貼り付けてください。",
+);
+}
+}
+async function importById() {
+setBusy(true);
+setError("");
+try {
+const data = await fetchBuildById(importId.trim(), catalog);
+loadBuildData(data, null);
+setMessage("ビルドを読み込みました (未保存のコピーです)。保存ボタンでサイトに保存できます。");
+} catch (e) {
+setError(e.message);
+} finally {
+setBusy(false);
+}
+}
+function importByCode() {
+setError("");
+try {
+const data = decodeBuildCode(importCode.trim(), catalog);
+loadBuildData(data, null);
+setMessage("コードからビルドを読み込みました (未保存のコピーです)。");
+} catch (e) {
+setError(`コードを読み込めませんでした: ${e.message}`);
+}
+}
+
+const selectedItem = selectedItemId? itemsById.get(selectedItemId): null;
+const selectedEntry = selectedItem? findEntry(selectedItem.id): null;
+const shopItems = catalog.items.filter(
+(i) =>
+i.slot === shopSlot &&
+(!search || i.name.toLowerCase().includes(search.toLowerCase())),
+);
+
+return (
+<div>
+<h1>Deadlock ビルド作成</h1>
+
+<div className="builder-top">
+<input
+type="text"
+value={name}
+onChange={(e) => setName(e.target.value)}
+aria-label="ビルド名"
+/>
+<button className="btn btn-primary" onClick={saveBuild}>保存</button>
+<button
+className="btn"
+onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: defaultSections(), abilityOrder: []})}
+>
+新規
+</button>
+<button className="btn" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。")}>
+テキストコピー
+</button>
+</div>
+{message && <p className="notice">{message}</p>}
+{error && <p className="error-text">{error}</p>}
+
+<div className="hero-picker" aria-label="ヒーロー選択">
+{heroes.map((h) => (
+<button
+key={h.id}
+className={`hero-chip ${h.id === heroId? "selected": ""}`}
+onClick={() => setHeroId(h.id)}
+title={h.name}
+>
+{h.image && <img src={h.image} alt="" loading="lazy" />}
+<span>{h.name}</span>
+</button>
+))}
+</div>
+
+<section className="panel game-panel">
+<h2>ゲーム連携</h2>
+<p className="muted">
+サイトのビルドをゲーム用コードとしてコピーし、ゲーム内で Build Browser →
+Create new Build → Paste Build で貼り付けられます。逆に、公開ビルドのIDや、
+ゲームの編集画面でコピーしたコードから読み込むこともできます。
+</p>
+<div className="row">
+<button className="btn btn-primary" onClick={copyGameCode}>
+ゲーム用コードをコピー
+</button>
+<button className="btn" onClick={generateGameCode}>コードを表示</button>
+</div>
+{gameCode && <textarea readOnly value={gameCode} aria-label="ゲーム用コード" />}
+<div className="row">
+<input
+type="text"
+inputMode="numeric"
+placeholder="公開ビルドID (例: 646735)"
+value={importId}
+onChange={(e) => setImportId(e.target.value)}
+/>
+<button className="btn" onClick={importById} disabled={busy ||!importId.trim()}>
+IDから読み込む
+</button>
+</div>
+<textarea
+placeholder="ゲームでコピーしたビルドコードを貼り付け"
+value={importCode}
+onChange={(e) => setImportCode(e.target.value)}
+/>
+<div className="row">
+<button className="btn" onClick={importByCode} disabled={!importCode.trim()}>
+コードから読み込む
+</button>
+</div>
+</section>
+
+<div className="builder-grid">
+{/* ビルド側 */}
+<section className={`panel ${mobilePane!== "build"? "pane-hidden-mobile": ""}`}>
+<h2>{hero?.name} のビルド</h2>
+<div className="summary-bar">
+<span>合計 {totalSouls.toLocaleString()} souls</span>
+<span>{counted.length} / 12 スロット</span>
+<span>アクティブ {activeEntries.length} / 4</span>
+<span>追加先: {targetSection?.title}</span>
+</div>
+<div className="investment">
+{Object.keys(SLOT_LABELS).map((slot) => {
+const inv = investmentFor(slot);
+const max = 28800;
+return (
+<div key={slot} className="investment-row">
+<span>{SLOT_LABELS[slot]}</span>
+<div className="investment-track">
+<div
+className={`investment-fill ${slot}`}
+style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
+/>
+</div>
+<span>
+{inv.spent.toLocaleString()} (+{inv.bonus}
+{slot === "weapon"? "%": ""})
+{inv.spent >= 4800? " ・4.8k到達": inv.next? ` ・次 ${inv.next.threshold.toLocaleString()}`: ""}
+</span>
+</div>
+);
+})}
+</div>
+
+{sections.map((section) => (
+<div
+key={section.id}
+className={`section-card ${targetSection?.id === section.id? "add-target": ""}`}
+>
+<div className="section-head">
+<input
+type="text"
+value={section.title}
+onChange={(e) => updateSection(section.id, { title: e.target.value})}
+aria-label="セクション名"
+/>
+{section.optional && <span className="badge badge-optional">任意 OPTIONAL</span>}
+<button className="btn btn-small" onClick={() => setTargetSectionId(section.id)}>
+追加先
+</button>
+<button
+className="btn btn-small"
+onClick={() => updateSection(section.id, { optional:!section.optional})}
+>
+{section.optional? "必須にする": "任意にする"}
+</button>
+<button className="btn btn-small" onClick={() => moveSection(section.id, -1)}>↑</button>
+<button className="btn btn-small" onClick={() => moveSection(section.id, 1)}>↓</button>
+<button
+className="btn btn-small btn-danger"
+onClick={() => setSections((prev) => prev.filter((s) => s.id!== section.id))}
+>
+削除
+</button>
+</div>
+<textarea
+className="section-desc"
+rows={1}
+placeholder="セクションの説明テキスト (任意)"
+value={section.description}
+onChange={(e) => updateSection(section.id, { description: e.target.value})}
+/>
+<div className="section-items">
+{section.items.map((entry) => {
+const item = itemsById.get(entry.itemId);
+if (!item) return null;
+return (
+<div
+key={entry.itemId}
+className={`item-tile ${selectedItemId === item.id? "selected": ""}`}
+onClick={() => setSelectedItemId(item.id)}
+>
+<button
+className="tile-remove"
+aria-label={`${item.name} を外す`}
+onClick={(e) => { e.stopPropagation(); removeItem(item.id);}}
+>
+×
+</button>
+{item.image && <img src={item.image} alt="" loading="lazy" />}
+<span className="tile-name">{item.name}</span>
+<span className="tile-sub">${item.cost.toLocaleString()}</span>
+{activeLabelByItemId.get(item.id) && (
+<span className="badge badge-active">{activeLabelByItemId.get(item.id)}</span>
+)}
+{entry.imbueAbilitySlot && hero && (
+<span className="tile-sub">
+→ {entry.imbueAbilitySlot}. {hero.abilities[entry.imbueAbilitySlot - 1]?.name}
+</span>
+)}
+<span className="tile-sub">
+<button className="btn btn-small" onClick={(e) => { e.stopPropagation(); moveItem(section.id, item.id, -1);}}>←</button>{" "}
+<button className="btn btn-small" onClick={(e) => { e.stopPropagation(); moveItem(section.id, item.id, 1);}}>→</button>
+</span>
+</div>
+);
+})}
+{section.items.length === 0 && (
+<span className="muted">ショップからアイテムを追加</span>
+)}
+</div>
+</div>
+))}
+<button
+className="btn"
+onClick={() => {
+const section = newSection();
+setSections((prev) => [...prev, section]);
+setTargetSectionId(section.id);
+}}
+>
+＋ セクションを追加
+</button>
+
+<h3>アビリティ取得順 (Ability Point Order)</h3>
+<div className="imbue-row">
+{hero?.abilities.map((ability) => (
+<button
+key={ability.slot}
+className="imbue-btn"
+onClick={() => setAbilityOrder((prev) => [...prev, ability.slot])}
+>
+{ability.image && <img src={ability.image} alt="" />}
+{ability.slot}. {ability.name}
+</button>
+))}
+<button className="btn btn-small" onClick={() => setAbilityOrder((prev) => prev.slice(0, -1))}>
+1つ戻す
+</button>
+<button className="btn btn-small" onClick={() => setAbilityOrder([])}>クリア</button>
+</div>
+<div className="ability-order">
+{abilityOrder.map((slot, i) => (
+<span key={i} className="ability-step">
+{i + 1}. {hero?.abilities[slot - 1]?.name}
+</span>
+))}
+{abilityOrder.length === 0 && <span className="muted">アビリティを押して順番に追加</span>}
+</div>
+
+<h3>ビルドメモ</h3>
+<textarea
+className="section-desc"
+rows={3}
+value={notes}
+onChange={(e) => setNotes(e.target.value)}
+placeholder="立ち回りや購入タイミングのメモ"
+/>
+
+<h3>保存済みビルド</h3>
+<div className="saved-list">
+{savedBuilds.map((saved) => (
+<div key={saved.id} className="saved-row">
+<span>
+{saved.name}{" "}
+<span className="muted">
+({heroes.find((h) => h.id === saved.heroId)?.name || ""})
+</span>
+</span>
+<span>
+<button className="btn btn-small" onClick={() => loadBuildData(saved.data, saved.id)}>
+読み込む
+</button>{" "}
+<button className="btn btn-small btn-danger" onClick={() => deleteSaved(saved.id)}>
+削除
+</button>
+</span>
+</div>
+))}
+{savedBuilds.length === 0 && (
+<span className="muted">まだ保存されたビルドはありません (このブラウザに保存されます)</span>
+)}
+</div>
+</section>
+
+{/* ショップ側 */}
+<section className={`panel ${mobilePane!== "shop"? "pane-hidden-mobile": ""}`}>
+<h2>ショップ</h2>
+{selectedItem && (
+<div className="detail-panel">
+<div className="detail-head">
+{selectedItem.image && <img src={selectedItem.image} alt="" />}
+<div>
+<h3>{selectedItem.name}</h3>
+<div className="muted">
+{SLOT_LABELS[selectedItem.slot]} / ${selectedItem.cost.toLocaleString()}
+{selectedItem.active && activeLabelByItemId.get(selectedItem.id)
+? ` / ${activeLabelByItemId.get(selectedItem.id)}`
+: selectedItem.active
+? " / アクティブ"
+: ""}
+{selectedItem.imbue? " / 付与": ""}
+</div>
+</div>
+</div>
+{selectedItem.description && <p>{selectedItem.description}</p>}
+{selectedItem.stats?.length > 0 && (
+<ul className="detail-stats">
+{selectedItem.stats.map((line) => (
+<li key={line}>{line}</li>
+))}
+</ul>
+)}
+{selectedItem.active && selectedItem.cooldown && (
+<p>
+<strong>ACTIVE</strong> クールダウン {selectedItem.cooldown}秒
+</p>
+)}
+{selectedItem.imbue && selectedEntry && hero && (
+<div>
+<div>付与先アビリティ:</div>
+<div className="imbue-row">
+{hero.abilities.map((ability) => (
+<button
+key={ability.slot}
+className={`imbue-btn ${selectedEntry.entry.imbueAbilitySlot === ability.slot? "selected": ""}`}
+onClick={() => setImbue(selectedItem.id, ability.slot)}
+>
+{ability.image && <img src={ability.image} alt="" />}
+{ability.slot}. {ability.name}
+{selectedEntry.entry.imbueAbilitySlot === ability.slot? " ✓": ""}
+</button>
+))}
+</div>
+</div>
+)}
+<div className="row" style={{ display: "flex", gap: 8, marginTop: 10}}>
+{selectedEntry? (
+<button className="btn btn-danger" onClick={() => removeItem(selectedItem.id)}>
+ビルドから外す
+</button>
+): (
+<button className="btn btn-primary" onClick={() => addItem(selectedItem)}>
+「{targetSection?.title}」に追加
+</button>
+)}
+</div>
+</div>
+)}
+
+<div className="shop-tabs">
+{Object.keys(SLOT_LABELS).map((slot) => (
+<button
+key={slot}
+className={`shop-tab ${slot} ${shopSlot === slot? "selected": ""}`}
+onClick={() => setShopSlot(slot)}
+>
+{SLOT_LABELS[slot]}
+</button>
+))}
+</div>
+<input
+className="shop-search"
+type="search"
+placeholder="アイテム検索"
+value={search}
+onChange={(e) => setSearch(e.target.value)}
+/>
+{PRICE_TIERS.map((tier) => {
+const tierItems = shopItems.filter((i) => i.cost === tier);
+if (!tierItems.length) return null;
+return (
+<div key={tier} className="price-tier">
+<h3>${tier.toLocaleString()}</h3>
+<div className="shop-grid">
+{tierItems.map((item) => (
+<button
+key={item.id}
+className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""}`}
+onClick={() => addItem(item)}
+title={item.name}
+>
+{inBuildIds.has(item.id) && <span className="check">✓</span>}
+{item.image && <img src={item.image} alt="" loading="lazy" />}
+<span>{item.name}</span>
+{item.imbue && <span className="tile-sub">・付与</span>}
+</button>
+))}
+</div>
+</div>
+);
+})}
+<p className="muted">
+カタログ取得元: {catalog.source === "deadlock-api"? "Deadlock API": "同梱スナップショット"}
+{catalog.fetchedAt? ` (${catalog.fetchedAt.slice(0, 10)})`: ""}
+</p>
+</section>
+</div>
+
+<div className="mobile-switch">
+<button
+className={mobilePane === "build"? "selected": ""}
+onClick={() => setMobilePane("build")}
+>
+ビルド ({counted.length})
+</button>
+<button
+className={mobilePane === "shop"? "selected": ""}
+onClick={() => setMobilePane("shop")}
+>
+ショップ
+</button>
+<div className="mobile-summary">
+{totalSouls.toLocaleString()} souls
+<br />
+{counted.length}/12・アクティブ{activeEntries.length}/4
+<br />
+追加先: {targetSection?.title}
+</div>
+</div>
+</div>
+);
+}

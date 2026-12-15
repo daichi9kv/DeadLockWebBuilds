@@ -1,0 +1,21 @@
+{
+  "name": "deadlock-jp-site",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/decode-og.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/decode-og.mjs",
+    "build": "next build",
+    "start": "next start",
+    "update-catalog": "node scripts/update-catalog.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "fzstd": "^0.1.1",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "type": "module"
+}
