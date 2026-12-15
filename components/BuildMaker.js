@@ -296,7 +296,9 @@ const selectedEntry = selectedItem? findEntry(selectedItem.id): null;
 const shopItems = catalog.items.filter(
 (i) =>
 i.slot === shopSlot &&
-(!search || i.name.toLowerCase().includes(search.toLowerCase())),
+(!search ||
+i.name.toLowerCase().includes(search.toLowerCase()) ||
+i.className?.toLowerCase().includes(search.toLowerCase())),
 );
 
 return (
@@ -402,9 +404,37 @@ onChange={(e) => setImportCode(e.target.value)}
 <h2>{hero?.name} のビルド</h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
-<span>{counted.length} / 12 スロット</span>
-<span>アクティブ {activeEntries.length} / 4</span>
+<span className={counted.length > 12? "slot-over-text": ""}>
+使用中 {counted.length} / 12{counted.length > 12? ` (超過 ${counted.length - 12})`: ` (残り ${12 - counted.length})`}
+</span>
+<span className={activeEntries.length > 4? "slot-over-text": ""}>
+アクティブ {activeEntries.length} / 4
+</span>
 <span>追加先: {targetSection?.title}</span>
+</div>
+<div className="slot-pips" aria-label={`スロット使用中 ${counted.length} / 12`}>
+{Array.from({ length: 12}, (_, i) => {
+const used = counted[i];
+return (
+<span
+key={i}
+className={`slot-pip ${used? `filled ${used.item.slot}`: ""} ${counted.length > 12? "over": ""}`}
+title={used? used.item.name: "空きスロット"}
+>
+{used?.item.image? <img src={used.item.image} alt="" />: i + 1}
+</span>
+);
+})}
+<span className="slot-pips-label">
+{counted.length > 12? `⚠ 12スロット超過 (${counted.length - 12}個多い)`: counted.length === 12? "12スロット満杯": `あと${12 - counted.length}個入れられる`}
+</span>
+<span className="active-pips" aria-label={`アクティブ使用中 ${activeEntries.length} / 4`}>
+{Array.from({ length: 4}, (_, i) => (
+<span key={i} className={`active-pip ${i < activeEntries.length? "filled": ""} ${activeEntries.length > 4? "over": ""}`}>
+{i + 1}
+</span>
+))}
+</span>
 </div>
 <div className="investment">
 {Object.keys(SLOT_LABELS).map((slot) => {
@@ -442,6 +472,7 @@ value={section.title}
 onChange={(e) => updateSection(section.id, { title: e.target.value})}
 aria-label="セクション名"
 />
+<span className="badge badge-count">{section.items.length}個{section.optional? " (数えない)": ""}</span>
 {section.optional && <span className="badge badge-optional">任意 OPTIONAL</span>}
 <button className="btn btn-small" onClick={() => setTargetSectionId(section.id)}>
 追加先
@@ -704,7 +735,7 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 className={mobilePane === "build"? "selected": ""}
 onClick={() => setMobilePane("build")}
 >
-ビルド ({counted.length})
+ビルド ({counted.length}/12)
 </button>
 <button
 className={mobilePane === "shop"? "selected": ""}

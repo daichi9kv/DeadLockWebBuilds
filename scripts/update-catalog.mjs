@@ -13,8 +13,8 @@ async function fetchJson(url) {
 }
 
 const [heroes, items] = await Promise.all([
-  fetchJson(`${API}/heroes`),
-  fetchJson(`${API}/items`),
+  fetchJson(`${API}/heroes?language=japanese`),
+  fetchJson(`${API}/items?language=japanese`),
 ]);
 const catalog = normalizeCatalog(heroes, items);
 await writeFile(
