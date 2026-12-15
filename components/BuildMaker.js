@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState} from "react";
+import { useEffect, useMemo, useRef, useState} from "react";
 import { buildStorage} from "../lib/storage.js";
 import { encodeBuildCode, decodeBuildCode, fetchBuildById} from "../lib/build-code.js";
+import { moveItemEntry, insertItemEntry, reorderSection} from "../lib/build-dnd.js";
 
 const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
 const PRICE_TIERS = [800, 1600, 3200, 6400];
@@ -55,6 +56,12 @@ const [importCode, setImportCode] = useState("");
 const [busy, setBusy] = useState(false);
 const [heroOpen, setHeroOpen] = useState(false);
 const [gameOpen, setGameOpen] = useState(false);
+const [drag, setDrag] = useState(null);
+const dragRef = useRef(null);
+const suppressClickRef = useRef(0);
+const buildScrollRef = useRef(null);
+const shopScrollRef = useRef(null);
+const autoScrollRafRef = useRef(null);
 
 const targetSection =
 sections.find((s) => s.id === targetSectionId) || sections[0];
@@ -165,6 +172,123 @@ const items = [...s.items];
 return {...s, items};
 }),
 );
+}
+
+
+// ---- ドラッグ&ドロップ (Pointer Events: マウス/タッチ両対応) ----
+function hitTestDrop(x, y, d) {
+const el = document.elementFromPoint(x, y);
+if (!el) return null;
+if (d.type === "section") {
+const card = el.closest("[data-section-card]");
+if (!card) return null;
+const rect = card.getBoundingClientRect();
+const index = Number(card.dataset.sectionIndex) + (y > rect.top + rect.height / 2 ? 1 : 0);
+return { kind: "section", index};
+}
+const paneBtn = el.closest("[data-mobile-pane]");
+if (paneBtn && d.type === "shop" && paneBtn.dataset.mobilePane === "build") {
+setMobilePane("build");
+return null;
+}
+const itemsBox = el.closest("[data-section-items]");
+const card = el.closest("[data-section-card]");
+const sectionId = itemsBox?.dataset.sectionItems || card?.dataset.sectionCard;
+if (!sectionId) return null;
+const tiles = document.querySelectorAll(`[data-section-items="${sectionId}"] [data-item-tile]`);
+let index = tiles.length;
+for (let i = 0; i < tiles.length; i++) {
+const r = tiles[i].getBoundingClientRect();
+if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) { index = i; break;}
+}
+return { kind: "item", sectionId, index};
+}
+
+function autoScrollStep() {
+const d = dragRef.current;
+if (!d?.active) { autoScrollRafRef.current = null; return;}
+let scrolled = false;
+for (const ref of [buildScrollRef, shopScrollRef]) {
+const box = ref.current;
+if (!box) continue;
+const r = box.getBoundingClientRect();
+if (d.x < r.left || d.x > r.right) continue;
+const edge = 56;
+if (d.y < r.top + edge && box.scrollTop > 0) { box.scrollTop -= 10; scrolled = true;}
+else if (d.y > r.bottom - edge && box.scrollTop < box.scrollHeight - box.clientHeight) { box.scrollTop += 10; scrolled = true;}
+}
+if (scrolled) {
+d.drop = hitTestDrop(d.x, d.y, d);
+setDrag({ ...d});
+}
+autoScrollRafRef.current = requestAnimationFrame(autoScrollStep);
+}
+
+function startDrag(e, payload) {
+if (e.pointerType === "mouse" && e.button !== 0) return;
+// タッチはグリップ (⠿) からのみ開始し、通常のスクロール/タップを邪魔しない
+if (e.pointerType === "touch" && !e.target.closest(".drag-handle")) return;
+dragRef.current = {
+...payload,
+pointerId: e.pointerId,
+startX: e.clientX, startY: e.clientY,
+x: e.clientX, y: e.clientY,
+active: false, drop: null,
+};
+}
+
+useEffect(() => {
+function onMove(e) {
+const d = dragRef.current;
+if (!d || e.pointerId !== d.pointerId) return;
+d.x = e.clientX; d.y = e.clientY;
+if (!d.active) {
+const threshold = e.pointerType === "touch" ? 4 : 6;
+if (Math.hypot(d.x - d.startX, d.y - d.startY) < threshold) return;
+d.active = true;
+if (!autoScrollRafRef.current) autoScrollRafRef.current = requestAnimationFrame(autoScrollStep);
+}
+e.preventDefault();
+d.drop = hitTestDrop(d.x, d.y, d);
+setDrag({ ...d});
+}
+function finish(e, apply) {
+const d = dragRef.current;
+if (!d || e.pointerId !== d.pointerId) return;
+dragRef.current = null;
+if (autoScrollRafRef.current) cancelAnimationFrame(autoScrollRafRef.current);
+autoScrollRafRef.current = null;
+setDrag(null);
+if (!d.active) return;
+suppressClickRef.current = Date.now() + 300;
+if (!apply || !d.drop) return;
+if (d.type === "section" && d.drop.kind === "section") {
+setSections((prev) => reorderSection(prev, d.sectionId, d.drop.index));
+} else if (d.drop.kind === "item") {
+if (d.type === "item") {
+setSections((prev) => moveItemEntry(prev, d.itemId, d.drop.sectionId, d.drop.index));
+} else if (d.type === "shop") {
+setSections((prev) => insertItemEntry(prev, { itemId: d.itemId, imbueAbilitySlot: null}, d.drop.sectionId, d.drop.index));
+setSelectedItemId(d.itemId);
+setTargetSectionId(d.drop.sectionId);
+}
+}
+}
+const onUp = (e) => finish(e, true);
+const onCancel = (e) => finish(e, false);
+window.addEventListener("pointermove", onMove, { passive: false});
+window.addEventListener("pointerup", onUp);
+window.addEventListener("pointercancel", onCancel);
+return () => {
+window.removeEventListener("pointermove", onMove);
+window.removeEventListener("pointerup", onUp);
+window.removeEventListener("pointercancel", onCancel);
+};
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, []);
+
+function clickSuppressed() {
+return Date.now() < suppressClickRef.current;
 }
 
 function currentBuildData() {
@@ -401,7 +525,7 @@ onChange={(e) => setImportCode(e.target.value)}
 <div className="builder-grid">
 {/* ビルド側 */}
 <section className={`panel build-panel ${mobilePane!== "build"? "pane-hidden-mobile": ""}`}>
-<h2>{hero?.name} のビルド</h2>
+<h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・移動</span></h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
 <span className={counted.length > 12? "slot-over-text": ""}>
@@ -459,13 +583,23 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 })}
 </div>
 
-<div className="build-scroll">
-{sections.map((section) => (
+<div className="build-scroll" ref={buildScrollRef}>
+{sections.map((section, sectionIndex) => (
+<div key={section.id}>
+{drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.index === sectionIndex && (
+<div className="section-drop-line" />
+)}
 <div
-key={section.id}
-className={`section-card ${targetSection?.id === section.id? "add-target": ""}`}
+data-section-card={section.id}
+data-section-index={sectionIndex}
+className={`section-card ${targetSection?.id === section.id? "add-target": ""} ${drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id? "drop-target": ""} ${drag?.active && drag.type === "section" && drag.sectionId === section.id? "dragging-source": ""}`}
 >
 <div className="section-head">
+<span
+className="drag-handle"
+title="ドラッグでセクションを並べ替え"
+onPointerDown={(e) => startDrag(e, { type: "section", sectionId: section.id, label: section.title})}
+>⠿</span>
 <input
 type="text"
 value={section.title}
@@ -499,16 +633,25 @@ placeholder="セクションの説明テキスト (任意)"
 value={section.description}
 onChange={(e) => updateSection(section.id, { description: e.target.value})}
 />
-<div className="section-items">
-{section.items.map((entry) => {
+<div className="section-items" data-section-items={section.id}>
+{section.items.map((entry, itemIndex) => {
 const item = itemsById.get(entry.itemId);
 if (!item) return null;
 return (
+<span key={entry.itemId} className="tile-wrap">
+{drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id && drag.drop.index === itemIndex && (
+<span className="item-drop-line" />
+)}
 <div
-key={entry.itemId}
-className={`item-tile ${selectedItemId === item.id? "selected": ""}`}
-onClick={() => setSelectedItemId(item.id)}
+data-item-tile={item.id}
+className={`item-tile ${selectedItemId === item.id? "selected": ""} ${drag?.active && drag.itemId === item.id? "dragging-source": ""}`}
+onClick={() => { if (!clickSuppressed()) setSelectedItemId(item.id);}}
+onPointerDown={(e) => {
+if (e.target.closest("button")) return;
+startDrag(e, { type: "item", itemId: item.id, label: item.name, image: item.image});
+}}
 >
+<span className="drag-handle tile-grip" title="ドラッグで移動">⠿</span>
 <button
 className="tile-remove"
 aria-label={`${item.name} を外す`}
@@ -532,14 +675,22 @@ onClick={(e) => { e.stopPropagation(); removeItem(item.id);}}
 <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); moveItem(section.id, item.id, 1);}}>→</button>
 </span>
 </div>
+</span>
 );
 })}
+{drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id && drag.drop.index >= section.items.length && (
+<span className="item-drop-line" />
+)}
 {section.items.length === 0 && (
 <span className="muted">ショップからアイテムを追加</span>
 )}
 </div>
 </div>
+</div>
 ))}
+{drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.index >= sections.length && (
+<div className="section-drop-line" />
+)}
 <button
 className="btn"
 onClick={() => {
@@ -634,7 +785,7 @@ placeholder="アイテム検索"
 value={search}
 onChange={(e) => setSearch(e.target.value)}
 />
-<div className="shop-scroll">
+<div className="shop-scroll" ref={shopScrollRef}>
 {PRICE_TIERS.map((tier) => {
 const tierItems = shopItems.filter((i) => i.cost === tier);
 if (!tierItems.length) return null;
@@ -645,10 +796,12 @@ return (
 {tierItems.map((item) => (
 <button
 key={item.id}
-className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""}`}
-onClick={() => addItem(item)}
-title={item.name}
+className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""} ${drag?.active && drag.type === "shop" && drag.itemId === item.id? "dragging-source": ""}`}
+onClick={() => { if (!clickSuppressed()) addItem(item);}}
+onPointerDown={(e) => startDrag(e, { type: "shop", itemId: item.id, label: item.name, image: item.image})}
+title={`${item.name} (ドラッグでセクションへ追加)`}
 >
+<span className="drag-handle shop-grip" title="ドラッグでセクションへ追加">⠿</span>
 {inBuildIds.has(item.id) && <span className="check">✓</span>}
 {item.image && <img src={item.image} alt="" loading="lazy" />}
 <span>{item.name}</span>
@@ -732,12 +885,14 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 
 <div className="mobile-switch">
 <button
+data-mobile-pane="build"
 className={mobilePane === "build"? "selected": ""}
 onClick={() => setMobilePane("build")}
 >
 ビルド ({counted.length}/12)
 </button>
 <button
+data-mobile-pane="shop"
 className={mobilePane === "shop"? "selected": ""}
 onClick={() => setMobilePane("shop")}
 >
@@ -751,6 +906,15 @@ onClick={() => setMobilePane("shop")}
 追加先: {targetSection?.title}
 </div>
 </div>
+{drag?.active && (
+<div
+className="drag-ghost"
+style={{ transform: `translate(${drag.x + 14}px, ${drag.y + 14}px)`}}
+>
+{drag.image && <img src={drag.image} alt="" draggable={false} />}
+<span>{drag.label}</span>
+</div>
+)}
 </div>
 );
 }

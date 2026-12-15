@@ -468,3 +468,42 @@ body:has(.builder-app) .site-footer { display: none; }
 .slot-over-text { color: #ff8a8a; font-weight: 700; }
 .badge-count { background: rgba(201,162,75,.16); color: var(--brass-light); border: 1px solid var(--brass-dim); }
 @media (max-width: 860px) { .slot-pip { width: 24px; height: 24px; } }
+
+/* ---------- ドラッグ&ドロップ ---------- */
+.dnd-hint { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: .04em; margin-left: 8px; }
+.drag-handle {
+  cursor: grab; color: var(--brass-dim); font-size: 15px; line-height: 1;
+  padding: 4px 3px; user-select: none; -webkit-user-select: none;
+  touch-action: none; flex: none;
+}
+.drag-handle:hover { color: var(--brass-light); }
+.drag-handle:active { cursor: grabbing; }
+.tile-grip, .shop-grip { position: absolute; top: 1px; left: 2px; font-size: 12px; padding: 3px 2px; z-index: 2; }
+.item-tile, .shop-item { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.item-tile img, .shop-item img { -webkit-user-drag: none; pointer-events: none; }
+.tile-wrap { display: flex; align-items: stretch; gap: 8px; }
+.dragging-source { opacity: .35; }
+.section-card.drop-target {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 1px rgba(201, 162, 75, .45), inset 0 0 24px rgba(201, 162, 75, .07);
+}
+.item-drop-line {
+  width: 3px; min-height: 64px; align-self: stretch; flex: none;
+  background: linear-gradient(180deg, var(--brass-light), var(--brass));
+  border-radius: 2px; box-shadow: 0 0 8px rgba(201, 162, 75, .8);
+}
+.section-drop-line {
+  height: 3px; margin: 2px 0 10px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--brass-light), var(--brass));
+  box-shadow: 0 0 8px rgba(201, 162, 75, .8);
+}
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 300; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; max-width: 220px;
+  padding: 6px 10px 6px 6px; font-size: 12.5px; font-weight: 700; color: var(--text);
+  background: linear-gradient(180deg, #24352a, #16211a);
+  border: 1px solid var(--brass); border-radius: 2px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .65), 0 0 0 1px rgba(201, 162, 75, .3);
+  rotate: 2deg;
+}
+.drag-ghost img { width: 34px; height: 34px; object-fit: contain; }
