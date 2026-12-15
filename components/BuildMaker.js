@@ -53,6 +53,8 @@ const [gameCode, setGameCode] = useState("");
 const [importId, setImportId] = useState("");
 const [importCode, setImportCode] = useState("");
 const [busy, setBusy] = useState(false);
+const [heroOpen, setHeroOpen] = useState(false);
+const [gameOpen, setGameOpen] = useState(false);
 
 const targetSection =
 sections.find((s) => s.id === targetSectionId) || sections[0];
@@ -298,10 +300,31 @@ i.slot === shopSlot &&
 );
 
 return (
-<div>
-<h1>Deadlock ビルド作成</h1>
-
+<div className="builder-app">
 <div className="builder-top">
+<h1>ビルド作成</h1>
+<div className="hero-menu">
+<button className="btn hero-current" onClick={() => setHeroOpen(!heroOpen)} aria-expanded={heroOpen}>
+{hero?.image && <img src={hero.image} alt="" />}
+<span>{hero?.name}</span>
+<span aria-hidden="true">▾</span>
+</button>
+{heroOpen && (
+<div className="hero-picker" aria-label="ヒーロー選択">
+{heroes.map((h) => (
+<button
+key={h.id}
+className={`hero-chip ${h.id === heroId? "selected": ""}`}
+onClick={() => { setHeroId(h.id); setHeroOpen(false);}}
+title={h.name}
+>
+{h.image && <img src={h.image} alt="" loading="lazy" />}
+<span>{h.name}</span>
+</button>
+))}
+</div>
+)}
+</div>
 <input
 type="text"
 value={name}
@@ -318,26 +341,24 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 <button className="btn" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。")}>
 テキストコピー
 </button>
+<button className="btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
+ゲーム連携
+</button>
 </div>
+{(message || error) && (
+<div className="builder-toast">
 {message && <p className="notice">{message}</p>}
 {error && <p className="error-text">{error}</p>}
-
-<div className="hero-picker" aria-label="ヒーロー選択">
-{heroes.map((h) => (
-<button
-key={h.id}
-className={`hero-chip ${h.id === heroId? "selected": ""}`}
-onClick={() => setHeroId(h.id)}
-title={h.name}
->
-{h.image && <img src={h.image} alt="" loading="lazy" />}
-<span>{h.name}</span>
-</button>
-))}
+<button className="btn btn-small" onClick={() => { setMessage(""); setError("");}}>閉じる</button>
 </div>
+)}
 
+{gameOpen && (
 <section className="panel game-panel">
+<div className="overlay-head">
 <h2>ゲーム連携</h2>
+<button className="btn btn-small" onClick={() => setGameOpen(false)}>閉じる</button>
+</div>
 <p className="muted">
 サイトのビルドをゲーム用コードとしてコピーし、ゲーム内で Build Browser →
 Create new Build → Paste Build で貼り付けられます。逆に、公開ビルドのIDや、
@@ -373,10 +394,11 @@ onChange={(e) => setImportCode(e.target.value)}
 </button>
 </div>
 </section>
+)}
 
 <div className="builder-grid">
 {/* ビルド側 */}
-<section className={`panel ${mobilePane!== "build"? "pane-hidden-mobile": ""}`}>
+<section className={`panel build-panel ${mobilePane!== "build"? "pane-hidden-mobile": ""}`}>
 <h2>{hero?.name} のビルド</h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
@@ -407,6 +429,7 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 })}
 </div>
 
+<div className="build-scroll">
 {sections.map((section) => (
 <div
 key={section.id}
@@ -556,14 +579,64 @@ placeholder="立ち回りや購入タイミングのメモ"
 <span className="muted">まだ保存されたビルドはありません (このブラウザに保存されます)</span>
 )}
 </div>
+</div>
 </section>
 
 {/* ショップ側 */}
-<section className={`panel ${mobilePane!== "shop"? "pane-hidden-mobile": ""}`}>
+<section className={`panel shop-panel ${mobilePane!== "shop"? "pane-hidden-mobile": ""}`}>
 <h2>ショップ</h2>
+<div className="shop-tabs">
+{Object.keys(SLOT_LABELS).map((slot) => (
+<button
+key={slot}
+className={`shop-tab ${slot} ${shopSlot === slot? "selected": ""}`}
+onClick={() => setShopSlot(slot)}
+>
+{SLOT_LABELS[slot]}
+</button>
+))}
+</div>
+<input
+className="shop-search"
+type="search"
+placeholder="アイテム検索"
+value={search}
+onChange={(e) => setSearch(e.target.value)}
+/>
+<div className="shop-scroll">
+{PRICE_TIERS.map((tier) => {
+const tierItems = shopItems.filter((i) => i.cost === tier);
+if (!tierItems.length) return null;
+return (
+<div key={tier} className="price-tier">
+<h3>${tier.toLocaleString()}</h3>
+<div className="shop-grid">
+{tierItems.map((item) => (
+<button
+key={item.id}
+className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""}`}
+onClick={() => addItem(item)}
+title={item.name}
+>
+{inBuildIds.has(item.id) && <span className="check">✓</span>}
+{item.image && <img src={item.image} alt="" loading="lazy" />}
+<span>{item.name}</span>
+{item.imbue && <span className="tile-sub">・付与</span>}
+</button>
+))}
+</div>
+</div>
+);
+})}
+<p className="muted">
+カタログ取得元: {catalog.source === "deadlock-api"? "Deadlock API": "同梱スナップショット"}
+{catalog.fetchedAt? ` (${catalog.fetchedAt.slice(0, 10)})`: ""}
+</p>
+</div>
 {selectedItem && (
 <div className="detail-panel">
 <div className="detail-head">
+<button className="detail-close" aria-label="詳細を閉じる" onClick={() => setSelectedItemId(null)}>×</button>
 {selectedItem.image && <img src={selectedItem.image} alt="" />}
 <div>
 <h3>{selectedItem.name}</h3>
@@ -623,52 +696,6 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 </div>
 )}
 
-<div className="shop-tabs">
-{Object.keys(SLOT_LABELS).map((slot) => (
-<button
-key={slot}
-className={`shop-tab ${slot} ${shopSlot === slot? "selected": ""}`}
-onClick={() => setShopSlot(slot)}
->
-{SLOT_LABELS[slot]}
-</button>
-))}
-</div>
-<input
-className="shop-search"
-type="search"
-placeholder="アイテム検索"
-value={search}
-onChange={(e) => setSearch(e.target.value)}
-/>
-{PRICE_TIERS.map((tier) => {
-const tierItems = shopItems.filter((i) => i.cost === tier);
-if (!tierItems.length) return null;
-return (
-<div key={tier} className="price-tier">
-<h3>${tier.toLocaleString()}</h3>
-<div className="shop-grid">
-{tierItems.map((item) => (
-<button
-key={item.id}
-className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""}`}
-onClick={() => addItem(item)}
-title={item.name}
->
-{inBuildIds.has(item.id) && <span className="check">✓</span>}
-{item.image && <img src={item.image} alt="" loading="lazy" />}
-<span>{item.name}</span>
-{item.imbue && <span className="tile-sub">・付与</span>}
-</button>
-))}
-</div>
-</div>
-);
-})}
-<p className="muted">
-カタログ取得元: {catalog.source === "deadlock-api"? "Deadlock API": "同梱スナップショット"}
-{catalog.fetchedAt? ` (${catalog.fetchedAt.slice(0, 10)})`: ""}
-</p>
 </section>
 </div>
 
