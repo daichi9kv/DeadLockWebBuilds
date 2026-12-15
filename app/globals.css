@@ -430,3 +430,17 @@ body:has(.builder-app) .site-footer { display: none; }
   .pane-hidden-mobile { display: none !important; }
   .investment-row { grid-template-columns: 74px 1fr 118px; font-size: 12px; }
 }
+
+/* ---------- スクロールバー (サイト全体) ---------- */
+* { scrollbar-width: thin; scrollbar-color: #6e5a2e #0d1510; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track {
+  background: linear-gradient(180deg, #0d1510, #101a13);
+  border-left: 1px solid rgba(201, 162, 75, .14);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #8a6f35, #5d4a22);
+  border: 2px solid #0d1510; border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #c9a24b, #8a6f35); }
+::-webkit-scrollbar-corner { background: #0d1510; }
