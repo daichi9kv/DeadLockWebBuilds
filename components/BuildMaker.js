@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState} from "react";
 import { buildStorage} from "../lib/storage.js";
 import { encodeBuildCode, decodeBuildCode, fetchBuildById} from "../lib/build-code.js";
 import { moveItemEntry, insertItemEntry, reorderSection} from "../lib/build-dnd.js";
+import { trackEvent} from "../lib/analytics.js";
 
 const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
 const PRICE_TIERS = [800, 1600, 3200, 6400];
@@ -324,6 +325,7 @@ data: currentBuildData(),
 setBuildId(saved.id);
 setSavedBuilds(await buildStorage.list());
 setMessage(`「${name}」を保存しました。`);
+trackEvent("save_build", { hero: hero?.name });
 }
 
 async function deleteSaved(id) {
@@ -362,9 +364,10 @@ if (notes) lines.push(`\n${notes}`);
 return lines.join("\n");
 }
 
-async function copyText(text, okMessage) {
+async function copyText(text, okMessage, eventName) {
 try {
 await navigator.clipboard.writeText(text);
+if (eventName) trackEvent(eventName, { hero: hero?.name });
 setMessage(okMessage);
 setError("");
 } catch {
@@ -390,6 +393,7 @@ if (code) {
 await copyText(
 code,
 "ゲーム用コードをコピーしました。ゲーム内で Build Browser → Create new Build → Paste Build で貼り付けてください。",
+"copy_game_code",
 );
 }
 }
@@ -400,6 +404,7 @@ try {
 const data = await fetchBuildById(importId.trim(), catalog);
 loadBuildData(data, null);
 setMessage("ビルドを読み込みました (未保存のコピーです)。保存ボタンでサイトに保存できます。");
+trackEvent("import_build", { method: "id" });
 } catch (e) {
 setError(e.message);
 } finally {
@@ -412,6 +417,7 @@ try {
 const data = decodeBuildCode(importCode.trim(), catalog);
 loadBuildData(data, null);
 setMessage("コードからビルドを読み込みました (未保存のコピーです)。");
+trackEvent("import_build", { method: "code" });
 } catch (e) {
 setError(`コードを読み込めませんでした: ${e.message}`);
 }
@@ -466,7 +472,7 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 >
 新規
 </button>
-<button className="btn" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。")}>
+<button className="btn" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。", "copy_build_text")}>
 テキストコピー
 </button>
 <button className="btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>

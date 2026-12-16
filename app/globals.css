@@ -76,7 +76,14 @@ h1::after {
   vertical-align: 3px; margin-right: 10px; letter-spacing: 0;
 }
 .site-logo span { color: var(--brass-light); }
-.site-nav { display: flex; gap: 22px; }
+.unofficial-badge {
+  color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 700;
+  letter-spacing: .08em; white-space: nowrap;
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px;
+}
+.unofficial-badge:hover { color: var(--brass-light); border-color: var(--brass-dim); }
+.site-nav { display: flex; gap: 22px; margin-left: auto; }
+.footer-links { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 .site-nav a {
   color: var(--header-ink); text-decoration: none; font-weight: 600;
   font-size: 13.5px; letter-spacing: .14em; padding: 4px 0;
@@ -302,7 +309,8 @@ h1::after {
 @media (max-width: 860px) {
   .builder-grid { grid-template-columns: 1fr; }
   .site-main { padding: 12px 10px 92px; }
-  .site-header { gap: 16px; padding: 10px 14px; }
+  .site-header { gap: 8px 12px; padding: 10px 14px; flex-wrap: wrap; }
+  .site-nav { gap: 14px; }
   .site-logo { font-size: 18px; letter-spacing: .16em; }
   h1 { font-size: 24px; }
   .mobile-switch {

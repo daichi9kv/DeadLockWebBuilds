@@ -138,3 +138,17 @@ Supabase に保存し、それ以外は localStorage にフォールバックし
 Deadlock および関連する名称・画像は Valve Corporation の商標・著作物です。
 ヒーロー/アイテムデータと画像はコミュニティ運営の Deadlock API 経由で取得しています。
 ゲームは開発中のため、仕様変更で連携機能が使えなくなる可能性があります。
+
+## アクセス解析・Search Console（フェーズ0）
+
+- **Vercel Web Analytics**: コード側は導入済み。Vercel ダッシュボードで
+  プロジェクト → Analytics タブ → Enable を押すとページビュー計測が始まります
+  （Hobby プランは月5万イベントまで無料、カスタムイベントは対象外）。
+- **Google Analytics 4**（任意）: GA4 プロパティを作成し、測定ID（`G-...`）を
+  Vercel の環境変数 `NEXT_PUBLIC_GA_MEASUREMENT_ID` に設定して再デプロイすると、
+  ページビューに加えて `copy_game_code` / `copy_build_text` / `save_build` /
+  `import_build` の操作イベントを計測します。
+- **Google Search Console**: URLプレフィックスでサイトURLを登録し、
+  HTMLタグ確認のトークンを `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` に設定して
+  再デプロイ後、Search Console 側で確認ボタンを押します。
+  sitemap は `/sitemap.xml` を送信してください。
