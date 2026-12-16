@@ -672,10 +672,6 @@ onClick={(e) => { e.stopPropagation(); removeItem(item.id);}}
 → {entry.imbueAbilitySlot}. {hero.abilities[entry.imbueAbilitySlot - 1]?.name}
 </span>
 )}
-<span className="tile-sub">
-<button className="btn btn-small" onClick={(e) => { e.stopPropagation(); moveItem(section.id, item.id, -1);}}>←</button>{" "}
-<button className="btn btn-small" onClick={(e) => { e.stopPropagation(); moveItem(section.id, item.id, 1);}}>→</button>
-</span>
 </div>
 </span>
 );
