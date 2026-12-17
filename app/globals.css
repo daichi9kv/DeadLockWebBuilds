@@ -865,3 +865,27 @@ body:has(.builder-app) .site-footer { display: none; }
   text-shadow: 0 0 6px rgba(154, 111, 208, .65), 0 1px 2px rgba(0,0,0,.8);
 }
 .ability-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
+/* ---------- アップグレード置換 / スロット満杯時の入れ替え ---------- */
+button.slot-pip { padding: 0; font: inherit; }
+button.slot-pip:disabled { cursor: default; opacity: 1; }
+.slot-pip img { pointer-events: none; }
+.slot-pip.replace-selectable {
+  cursor: pointer; border-color: var(--brass);
+  box-shadow: 0 0 0 1px rgba(201, 162, 75, .55), 0 0 10px rgba(201, 162, 75, .5);
+  animation: replace-pulse 1s ease-in-out infinite alternate;
+}
+.slot-pip.replace-selectable:hover { transform: scale(1.12); }
+@keyframes replace-pulse {
+  from { box-shadow: 0 0 0 1px rgba(201, 162, 75, .35), 0 0 4px rgba(201, 162, 75, .35); }
+  to { box-shadow: 0 0 0 2px rgba(201, 162, 75, .8), 0 0 14px rgba(201, 162, 75, .75); }
+}
+@media (prefers-reduced-motion: reduce) { .slot-pip.replace-selectable { animation: none; } }
+.replace-banner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 8px; padding: 8px 10px; font-size: 13px; font-weight: 700;
+  color: var(--brass-light); background: rgba(201, 162, 75, .12);
+  border: 1px solid var(--brass-dim); border-radius: 2px;
+}
+.replace-banner .btn { margin-left: auto; }
+.upgrade-badge { color: var(--brass-light); font-weight: 700; }

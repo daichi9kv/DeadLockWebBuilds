@@ -7,6 +7,7 @@ import { moveItemEntry, insertItemEntry, reorderSection} from "../lib/build-dnd.
 import { trackEvent} from "../lib/analytics.js";
 import { encodeShareParam, decodeShareParam} from "../lib/share-url.js";
 import { aggregateStats, formatStatTotal} from "../lib/stat-totals.js";
+import { planAddItem, replaceSlotEntry, upgradeMaterialNames} from "../lib/item-upgrade.js";
 
 const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
 const PRICE_TIERS = [800, 1600, 3200, 6400];
@@ -76,6 +77,7 @@ const [shopOpen, setShopOpen] = useState(false); // ショップポップアッ�
 const [isMobile, setIsMobile] = useState(false);
 const [shopWin, setShopWin] = useState(null); // PC: {x,y,w,h} 位置とサイズ
 const [shopNotice, setShopNotice] = useState("");
+const [pendingReplaceId, setPendingReplaceId] = useState(null); // スロット満杯時に入れ替え待ちのアイテムID
 const [savedBuilds, setSavedBuilds] = useState([]);
 const [message, setMessage] = useState("");
 const [error, setError] = useState("");
@@ -96,6 +98,8 @@ const shopNoticeTimerRef = useRef(null);
 const shopWinRef = useRef(null);
 const winDragRef = useRef(null);
 const sectionsGridRef = useRef(null);
+const sectionsRef = useRef(sections);
+sectionsRef.current = sections;
 const widthDragRef = useRef(null);
 
 const targetSection =
@@ -258,19 +262,52 @@ return null;
 }
 
 // ---- 操作 ----
-function addItem(item) {
-setSelectedItemId(item.id);
-if (inBuildIds.has(item.id) ||!targetSection) return;
-setShopNotice(`✓ ${item.name}を追加`);
+function showShopNotice(text) {
+setShopNotice(text);
 if (shopNoticeTimerRef.current) clearTimeout(shopNoticeTimerRef.current);
 shopNoticeTimerRef.current = setTimeout(() => setShopNotice(""), 2600);
-setSections((prev) =>
-prev.map((s) =>
-s.id === targetSection.id
-? {...s, items: [...s.items, { itemId: item.id, imbueAbilitySlot: null}]}
-: s,
-),
-);
+}
+// アイテム追加。素材がスロットにある場合はアップグレードとして置換し、
+// スロット満杯 (12/12) の通常追加は入れ替えるスロットの選択待ちにする。
+// 戻り値: planAddItem の action、または "pending-replace"。
+function tryAddItem(item, targetSectionId, insertIndex = null) {
+const current = sectionsRef.current;
+const result = planAddItem(current, item, itemsById, { targetSectionId, insertIndex });
+if (result.action === "duplicate") return result.action;
+if (result.action === "blocked") {
+showShopNotice(`${item.name}は${result.blockedByName}にアップグレード済みです`);
+return result.action;
+}
+const target = current.find((sec) => sec.id === targetSectionId);
+const countedCount = current.reduce((n, sec) => n + (sec.optional ? 0 : sec.items.length), 0);
+if (result.action === "add" && target && !target.optional && countedCount >= 12) {
+setPendingReplaceId(item.id);
+showShopNotice(`スロット満杯: ${item.name}と入れ替えるスロットを選んでください`);
+if (window.innerWidth <= 860) setShopOpen(false); // スマホはスロットが見えるよう閉じる
+return "pending-replace";
+}
+setSections(result.sections);
+if (result.action === "upgrade") {
+showShopNotice(`⬆ ${result.replacedNames.join("・")}を${item.name}にアップグレード`);
+} else {
+showShopNotice(`✓ ${item.name}を追加`);
+}
+return result.action;
+}
+function addItem(item) {
+setSelectedItemId(item.id);
+if (!targetSection) return;
+tryAddItem(item, targetSection.id);
+}
+// スロット満杯時の入れ替え: 選んだスロットのアイテムを新しいアイテムに替える
+function chooseReplaceSlot(slotIndex) {
+const item = itemsById.get(pendingReplaceId);
+if (!item) { setPendingReplaceId(null); return; }
+const replaced = counted[slotIndex]?.item;
+setSections((prev) => replaceSlotEntry(prev, slotIndex, item));
+setPendingReplaceId(null);
+setSelectedItemId(item.id);
+showShopNotice(`✓ ${replaced ? replaced.name + "を" : ""}${item.name}に入れ替えました`);
 }
 
 function removeItem(itemId) {
@@ -461,9 +498,16 @@ setSections((prev) => reorderSection(prev, d.sectionId, d.drop.index));
 if (d.type === "item") {
 setSections((prev) => moveItemEntry(prev, d.itemId, d.drop.sectionId, d.drop.index));
 } else if (d.type === "shop") {
-setSections((prev) => insertItemEntry(prev, { itemId: d.itemId, imbueAbilitySlot: null}, d.drop.sectionId, d.drop.index));
+const item = itemsById.get(d.itemId);
 setSelectedItemId(d.itemId);
 setTargetSectionId(d.drop.sectionId);
+if (item) {
+const action = tryAddItem(item, d.drop.sectionId, d.drop.index);
+// 既にビルドにあるアイテムのドラッグは従来通り移動として扱う
+if (action === "duplicate") {
+setSections((prev) => insertItemEntry(prev, { itemId: d.itemId, imbueAbilitySlot: null}, d.drop.sectionId, d.drop.index));
+}
+}
 }
 }
 }
@@ -766,18 +810,29 @@ onChange={(e) => setImportCode(e.target.value)}
 </span>
 <span>追加先: {targetSection?.title}</span>
 </div>
+{pendingReplaceId && itemsById.get(pendingReplaceId) && (
+<div className="replace-banner" role="status">
+<span>スロット満杯。「{itemsById.get(pendingReplaceId).name}」と入れ替えるスロットを選んでください</span>
+<button className="btn btn-small" onClick={() => setPendingReplaceId(null)}>キャンセル</button>
+</div>
+)}
 <div className="slot-pips" aria-label={`スロット使用中 ${counted.length} / 12`}>
 <div className="slot-grid">
 {[0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11].map((i) => {
 const used = counted[i];
+const selectable = Boolean(pendingReplaceId && used);
 return (
-<span
+<button
+type="button"
 key={i}
-className={`slot-pip ${used? `filled ${used.item.slot}`: ""} ${counted.length > 12? "over": ""}`}
-title={used? `${i + 1}. ${used.item.name}`: `${i + 1}. 空きスロット`}
+disabled={!selectable}
+onClick={() => chooseReplaceSlot(i)}
+className={`slot-pip ${used? `filled ${used.item.slot}`: ""} ${counted.length > 12? "over": ""} ${selectable? "replace-selectable": ""}`}
+title={selectable? `${i + 1}. ${used.item.name} と入れ替える`: used? `${i + 1}. ${used.item.name}`: `${i + 1}. 空きスロット`}
+aria-label={selectable? `スロット${i + 1} ${used.item.name} と入れ替える`: undefined}
 >
 {used?.item.image? <img src={used.item.image} alt="" />: i + 1}
-</span>
+</button>
 );
 })}
 </div>
@@ -1132,6 +1187,9 @@ title={`${item.name} (ドラッグでセクションへ追加)`}
 {item.image && <img src={item.image} alt="" loading="lazy" />}
 <span>{item.name}</span>
 {item.imbue && <span className="tile-sub">・付与</span>}
+{!inBuildIds.has(item.id) && upgradeMaterialNames(sections, item, itemsById).length > 0 && (
+<span className="tile-sub upgrade-badge">⬆ アップグレード</span>
+)}
 </button>
 ))}
 </div>
@@ -1199,13 +1257,16 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 </button>
 ): (
 <button className="btn btn-primary" onClick={() => addItem(selectedItem)}>
-「{targetSection?.title}」に追加
+{upgradeMaterialNames(sections, selectedItem, itemsById).length > 0 && !targetSection?.optional
+? `${upgradeMaterialNames(sections, selectedItem, itemsById).join("・")}をアップグレード`
+: counted.length >= 12 && !targetSection?.optional
+? "入れ替えるスロットを選んで追加"
+: `「${targetSection?.title}」に追加`}
 </button>
 )}
 </div>
 </div>
 )}
-{shopNotice && <div className="shop-notice" role="status">{shopNotice}</div>}
 <div className="shop-foot">
 <span>{totalSouls.toLocaleString()} souls・{counted.length}/12・アクティブ{activeEntries.length}/4</span>
 <button className="btn btn-primary" onClick={() => setShopOpen(false)}>ビルドに戻る</button>
@@ -1221,6 +1282,7 @@ aria-hidden="true"
 </section>
 </div>
 
+{shopNotice && <div className="shop-notice" role="status">{shopNotice}</div>}
 <div className="mobile-switch">
 <div className="mobile-summary">
 <strong>{totalSouls.toLocaleString()} souls</strong>
