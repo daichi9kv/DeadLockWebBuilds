@@ -833,7 +833,7 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 <button className="btn" onClick={copyShareUrl}>
 共有URLをコピー
 </button>
-<button className="btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
+<button className="btn game-open-btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
 ゲーム連携
 </button>
 <button className="btn detail-toggle-btn" onClick={toggleDetailOpen} aria-expanded={detailOpen}>
@@ -1334,11 +1334,9 @@ aria-hidden="true"
 
 {shopNotice && <div className="shop-notice" role="status">{shopNotice}</div>}
 <div className="mobile-switch">
-<div className="mobile-summary">
-<strong>{totalSouls.toLocaleString()} souls</strong>
-<span>{counted.length}/12・アクティブ{activeEntries.length}/4</span>
-<span>追加先: {targetSection?.title}</span>
-</div>
+<button className="mobile-game-btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
+ゲーム連携
+</button>
 <button
 className="mobile-shop-btn"
 onClick={openShop}

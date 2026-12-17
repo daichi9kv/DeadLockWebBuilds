@@ -929,3 +929,5 @@ button.slot-pip:disabled { cursor: default; opacity: 1; }
 }
 
 @media (max-width: 860px) { .detail-toggle-btn { display: none; } }
+
+@media (max-width: 860px) { .builder-top .game-open-btn, .builder-top .shop-open-btn { display: none; } }
