@@ -752,7 +752,7 @@ body:has(.builder-app) .site-footer { display: none; }
 }
 .section-drop-line.before { left: -8px; }
 .section-drop-line.after { right: -8px; }
-.section-width-ctl { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.section-width-ctl { display: none; }
 .section-width-label, .section-width-value { font-size: 11.5px; color: var(--muted); }
 .section-width-ctl .btn.width-selected {
   border-color: var(--brass); color: #221806;
@@ -931,3 +931,23 @@ button.slot-pip:disabled { cursor: default; opacity: 1; }
 @media (max-width: 860px) { .detail-toggle-btn { display: none; } }
 
 @media (max-width: 860px) { .builder-top .game-open-btn, .builder-top .shop-open-btn { display: none; } }
+
+/* ---------- スマホ横はみ出し/自動ズーム対策 ---------- */
+@media (max-width: 860px) {
+  html, body { overflow-x: hidden; max-width: 100vw; }
+  img { max-width: 100%; }
+  /* iOSは16px未満の入力欄フォーカスで自動ズームし戻らない。
+     個別指定 (セクション名15px/説明13px/連携コード12px等) に勝つ詳細度で16pxに */
+  input, textarea, select,
+  .section-head input[type="text"], .section-desc,
+  .game-panel textarea, .game-panel input[type="text"],
+  .builder-top input[type="text"], .shop-search { font-size: 16px; }
+  .site-header { flex-wrap: wrap; }
+  .site-nav { flex-wrap: wrap; }
+  .builder-top .btn { min-width: 0; }
+  .section-head input[type="text"] { min-width: 0; flex: 1 1 110px; }
+  .section-head .btn { flex: none; }
+  .ability-actions span { min-width: 0; }
+  .investment-row { grid-template-columns: 58px minmax(0, 1fr) auto; }
+  .builder-grid, .build-panel, .build-layout, .build-main, .sections-grid { max-width: 100%; min-width: 0; }
+}
