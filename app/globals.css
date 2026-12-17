@@ -772,3 +772,50 @@ body:has(.builder-app) .site-footer { display: none; }
   .section-slot { flex: 1 1 100%; min-width: 0; }
   .section-width-ctl { margin-left: 0; }
 }
+
+/* ---------- PC: 左サイドバー (サマリー等) + セクション最大表示 / 右下端リサイズ ---------- */
+.build-layout { display: block; }
+@media (min-width: 861px) {
+  .build-layout { display: flex; gap: 12px; flex: 1; min-height: 0; height: 100%; }
+  .build-sidebar {
+    width: 322px; flex: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-right: 6px; border-right: 1px solid var(--border-soft);
+  }
+  .build-sidebar h2 { font-size: 16px; }
+  .build-sidebar .dnd-hint { display: block; margin: 4px 0 0; }
+  .build-sidebar .summary-bar { font-size: 13px; gap: 6px 10px; }
+  .build-sidebar .investment-row { grid-template-columns: 62px 1fr auto; font-size: 11.5px; gap: 6px; }
+  .build-sidebar .stat-totals { font-size: 12.5px; }
+  .build-sidebar .active-pips { margin-left: 0; }
+  .build-main {
+    flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-right: 4px;
+  }
+  /* 幅プリセットボタンはPCでは出さない (右下端ドラッグで変更) */
+  .section-width-ctl { display: none; }
+  /* セクション高さ: 設定時はその高さで固定し、アイテム欄が内部スクロール */
+  .section-slot { height: var(--section-height, auto); }
+  .section-card { display: flex; flex-direction: column; }
+  .section-card .section-items { flex: 1; min-height: 44px; overflow-y: auto; align-content: flex-start; }
+  /* 右下端ハンドル: 幅+高さ同時リサイズ */
+  .section-resize-handle {
+    top: auto; right: 0; bottom: 0; width: 22px; height: 22px;
+    cursor: nwse-resize; z-index: 6;
+  }
+  .section-resize-handle::after {
+    top: auto; right: 3px; bottom: 3px; width: 11px; height: 11px;
+    transform: none; border-radius: 0; background: transparent;
+    border-right: 2px solid rgba(201, 162, 75, .55);
+    border-bottom: 2px solid rgba(201, 162, 75, .55);
+  }
+  .section-resize-handle:hover::after {
+    background: transparent;
+    border-right-color: var(--brass); border-bottom-color: var(--brass);
+    box-shadow: 2px 2px 8px rgba(201,162,75,.55);
+  }
+}
+@media (max-width: 860px) {
+  /* スマホは従来通り縦積み。ビルド欄全体スクロール (特異度修正) はそのまま */
+  .build-layout, .build-sidebar, .build-main { display: block; overflow: visible; }
+  .build-main { padding-right: 0; }
+}

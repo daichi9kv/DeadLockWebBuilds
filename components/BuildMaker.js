@@ -24,6 +24,12 @@ const n = Number(w);
 if (!Number.isFinite(n)) return DEFAULT_SECTION_WIDTH;
 return Math.min(100, Math.max(25, Math.round(n)));
 }
+// セクション高さ (px): null = 内容に合わせた自動高さ。右下端ドラッグで設定
+function clampSectionHeight(h) {
+const n = Number(h);
+if (!Number.isFinite(n) || n <= 0) return null;
+return Math.min(900, Math.max(160, Math.round(n)));
+}
 
 let sectionSeq = 0;
 function newSection(title = "新しいセクション", optional = false) {
@@ -34,6 +40,7 @@ title,
 description: "",
 optional,
 width: DEFAULT_SECTION_WIDTH,
+height: null,
 items: [],
 };
 }
@@ -311,8 +318,8 @@ return {...s, items};
 }
 
 
-// ---- セクション幅のドラッグ変更 (PC: 右端を掴む) ----
-function startWidthDrag(e, section) {
+// ---- セクション大きさのドラッグ変更 (PC: 右下端を掴んで幅+高さ) ----
+function startSectionResize(e, section, cardEl) {
 if (window.innerWidth <= 860) return;
 if (e.pointerType === "mouse" && e.button !== 0) return;
 const grid = sectionsGridRef.current;
@@ -321,7 +328,9 @@ widthDragRef.current = {
 pointerId: e.pointerId,
 sectionId: section.id,
 startX: e.clientX,
+startY: e.clientY,
 startWidth: clampSectionWidth(section.width),
+startHeight: cardEl ? cardEl.getBoundingClientRect().height : clampSectionHeight(section.height) || 240,
 gridWidth: grid.getBoundingClientRect().width,
 };
 e.preventDefault();
@@ -331,8 +340,9 @@ useEffect(() => {
 function onMove(e) {
 const d = widthDragRef.current;
 if (!d || e.pointerId !== d.pointerId) return;
-const next = clampSectionWidth(d.startWidth + ((e.clientX - d.startX) / d.gridWidth) * 100);
-setSections((prev) => prev.map((sec) => (sec.id === d.sectionId && sec.width !== next ? { ...sec, width: next } : sec)));
+const nextWidth = clampSectionWidth(d.startWidth + ((e.clientX - d.startX) / d.gridWidth) * 100);
+const nextHeight = clampSectionHeight(d.startHeight + (e.clientY - d.startY));
+setSections((prev) => prev.map((sec) => (sec.id === d.sectionId && (sec.width !== nextWidth || sec.height !== nextHeight) ? { ...sec, width: nextWidth, height: nextHeight } : sec)));
 e.preventDefault();
 }
 function onUp(e) {
@@ -499,6 +509,7 @@ setSections(
 ...newSection(s.title || "セクション", Boolean(s.optional)),
 ...s,
 width: clampSectionWidth(s.width),
+height: clampSectionHeight(s.height),
 items: s.items || [],
 })),
 );
@@ -742,7 +753,9 @@ onChange={(e) => setImportCode(e.target.value)}
 <div className="builder-grid">
 {/* ビルド側 */}
 <section className="panel build-panel" ref={buildPanelRef}>
-<h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・横配置 / 右端ドラッグ・幅ボタンで幅変更</span></h2>
+<div className="build-layout">
+<aside className="build-sidebar">
+<h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・横配置 / 右下端ドラッグで大きさ変更</span></h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
 <span className={counted.length > 12? "slot-over-text": ""}>
@@ -818,13 +831,40 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 ))}
 </details>
 
-<div className="build-scroll" ref={buildScrollRef}>
+<h3>アビリティ取得順 (Ability Point Order)</h3>
+<div className="imbue-row">
+{hero?.abilities.map((ability) => (
+<button
+key={ability.slot}
+className="imbue-btn"
+onClick={() => setAbilityOrder((prev) => [...prev, ability.slot])}
+>
+{ability.image && <img src={ability.image} alt="" />}
+{ability.slot}. {ability.name}
+</button>
+))}
+<button className="btn btn-small" onClick={() => setAbilityOrder((prev) => prev.slice(0, -1))}>
+1つ戻す
+</button>
+<button className="btn btn-small" onClick={() => setAbilityOrder([])}>クリア</button>
+</div>
+<div className="ability-order">
+{abilityOrder.map((slot, i) => (
+<span key={i} className="ability-step">
+{i + 1}. {hero?.abilities[slot - 1]?.name}
+</span>
+))}
+{abilityOrder.length === 0 && <span className="muted">アビリティを押して順番に追加</span>}
+</div>
+
+</aside>
+<div className="build-main build-scroll" ref={buildScrollRef}>
 <div className="sections-grid" ref={sectionsGridRef}>
 {sections.map((section, sectionIndex) => (
 <div
 key={section.id}
 className="section-slot"
-style={{ "--section-width": `${clampSectionWidth(section.width)}%` }}
+style={{ "--section-width": `${clampSectionWidth(section.width)}%`, ...(clampSectionHeight(section.height) ? { "--section-height": `${clampSectionHeight(section.height)}px` } : {}) }}
 >
 {drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.hoverIndex === sectionIndex && (
 <div className={`section-drop-line ${drag.drop.side}`} />
@@ -942,8 +982,9 @@ onClick={() => { setTargetSectionId(section.id); openShop(); }}
 </div>
 <span
 className="section-resize-handle"
-title="ドラッグでセクションの幅を変更"
-onPointerDown={(e) => startWidthDrag(e, section)}
+title="ドラッグでセクションの大きさを変更（ダブルクリックで初期化）"
+onPointerDown={(e) => startSectionResize(e, section, e.currentTarget.closest("[data-section-card]"))}
+onDoubleClick={() => updateSection(section.id, { width: DEFAULT_SECTION_WIDTH, height: null })}
 aria-hidden="true"
 />
 </div>
@@ -960,32 +1001,6 @@ setTargetSectionId(section.id);
 >
 ＋ セクションを追加
 </button>
-
-<h3>アビリティ取得順 (Ability Point Order)</h3>
-<div className="imbue-row">
-{hero?.abilities.map((ability) => (
-<button
-key={ability.slot}
-className="imbue-btn"
-onClick={() => setAbilityOrder((prev) => [...prev, ability.slot])}
->
-{ability.image && <img src={ability.image} alt="" />}
-{ability.slot}. {ability.name}
-</button>
-))}
-<button className="btn btn-small" onClick={() => setAbilityOrder((prev) => prev.slice(0, -1))}>
-1つ戻す
-</button>
-<button className="btn btn-small" onClick={() => setAbilityOrder([])}>クリア</button>
-</div>
-<div className="ability-order">
-{abilityOrder.map((slot, i) => (
-<span key={i} className="ability-step">
-{i + 1}. {hero?.abilities[slot - 1]?.name}
-</span>
-))}
-{abilityOrder.length === 0 && <span className="muted">アビリティを押して順番に追加</span>}
-</div>
 
 <h3>ビルドメモ</h3>
 <textarea
@@ -1019,6 +1034,7 @@ placeholder="立ち回りや購入タイミングのメモ"
 {savedBuilds.length === 0 && (
 <span className="muted">まだ保存されたビルドはありません (このブラウザに保存されます)</span>
 )}
+</div>
 </div>
 </div>
 </section>
