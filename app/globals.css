@@ -561,8 +561,18 @@ body:has(.builder-app) .site-footer { display: none; }
   .game-panel { width: calc(100vw - 16px); }
   .builder-toast { z-index: 200; top: 6px; left: 0; right: 0; max-width: none; }
 
-  /* ビルド欄を主役に */
+  /* ビルド欄を主役に。
+     固定部分 (サマリー/投資バー/ステータス合計) が画面高を占有して
+     内部スクロール領域が潰れるため、スマホではビルド欄全体をスクロールさせる */
+  .builder-grid { grid-template-rows: minmax(0, 1fr); }
   .builder-grid .panel { padding: 10px; }
+  .build-panel {
+    min-height: 0; height: 100%;
+    overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent;
+  }
+  .build-panel .build-scroll { flex: none; overflow: visible; padding-right: 0; }
   .dnd-hint { display: none; }
   .summary-bar { font-size: 12.5px; gap: 6px 10px; padding: 7px 9px; }
   .investment-row { grid-template-columns: 62px 1fr auto; font-size: 11.5px; gap: 6px; }
@@ -615,15 +625,19 @@ body:has(.builder-app) .site-footer { display: none; }
   .shop-tabs { gap: 6px; }
   .shop-tab { flex: 1; padding: 11px 4px; font-size: 14px; }
   .shop-search { padding: 11px 12px; font-size: 16px; }
+  .shop-scroll { min-height: 0; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
   .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; }
   .shop-item { width: auto; min-height: 88px; padding: 8px 3px; font-size: 11px; }
   .shop-item img { width: 44px; height: 44px; }
   .shop-grip { display: none; }
   .detail-panel { left: 8px; right: 8px; bottom: 66px; max-height: 58%; z-index: 40; }
   .shop-notice {
-    display: block; position: absolute; z-index: 50; left: 50%; bottom: 72px;
-    transform: translateX(-50%); max-width: 92%; text-align: center;
-    padding: 9px 14px; border-radius: 2px; font-size: 13.5px; font-weight: 700;
+    /* 画面上部に1行で表示 (右上の閉じるボタンと重ならない幅に制限) */
+    display: block; position: fixed; z-index: 200;
+    top: calc(14px + env(safe-area-inset-top)); left: 16px;
+    max-width: calc(100vw - 104px); text-align: left;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding: 8px 14px; border-radius: 2px; font-size: 13.5px; font-weight: 700;
     color: #221806; background: linear-gradient(180deg, #e8cd8c, var(--brass));
     box-shadow: 0 12px 30px rgba(0, 0, 0, .55); pointer-events: none;
   }

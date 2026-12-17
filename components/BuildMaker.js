@@ -149,7 +149,7 @@ return null;
 function addItem(item) {
 setSelectedItemId(item.id);
 if (inBuildIds.has(item.id) ||!targetSection) return;
-setShopNotice(`✓ 「${item.name}」を「${targetSection.title}」に追加しました`);
+setShopNotice(`✓ ${item.name}を追加`);
 if (shopNoticeTimerRef.current) clearTimeout(shopNoticeTimerRef.current);
 shopNoticeTimerRef.current = setTimeout(() => setShopNotice(""), 2600);
 setSections((prev) =>
