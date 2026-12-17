@@ -82,7 +82,8 @@ h1::after {
   border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px;
 }
 .unofficial-badge:hover { color: var(--brass-light); border-color: var(--brass-dim); }
-.site-nav { display: flex; gap: 22px; margin-left: auto; }
+.site-header { position: sticky; }
+.site-nav { display: flex; gap: 22px; position: absolute; left: 50%; transform: translateX(-50%); }
 .footer-links { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 .site-nav a {
   color: var(--header-ink); text-decoration: none; font-weight: 600;
@@ -311,7 +312,7 @@ h1::after {
   .builder-grid { grid-template-columns: 1fr; }
   .site-main { padding: 12px 10px 92px; }
   .site-header { gap: 8px 12px; padding: 10px 14px; flex-wrap: wrap; }
-  .site-nav { gap: 14px; }
+  .site-nav { gap: 14px; position: static; transform: none; margin-left: auto; }
   .site-logo { font-size: 18px; letter-spacing: .16em; }
   h1 { font-size: 24px; }
   .mobile-switch {
