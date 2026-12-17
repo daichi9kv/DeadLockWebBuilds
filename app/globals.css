@@ -837,6 +837,7 @@ body:has(.builder-app) .site-footer { display: none; }
   border: 1px solid var(--border); background: var(--panel2); font-size: 12.5px;
 }
 .ability-row-btn:hover { border-color: var(--brass-dim); }
+.ability-row-max { opacity: .72; }
 .ability-row-name {
   display: flex; align-items: center; gap: 6px; flex: 0 0 44%; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

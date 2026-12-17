@@ -836,28 +836,41 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 <h3 className="ability-heading">アビリティ取得順<br />(Ability Point Order)</h3>
 <div className="ability-rows">
 {hero?.abilities.map((ability) => {
-const steps = abilityOrder
-.map((slot, i) => (slot === ability.slot? i + 1: null))
-.filter((step) => step !== null);
+// ゲーム内表示: 1行最大4ポイント。ラベルは段階表示 ◆ / ◆1 / ◆2 / ◆5。
+// 横位置は全体の取得順 (早いほど左)。
+const tierLabels = ["", "1", "2", "5"];
+const occurrences = abilityOrder
+.map((slot, i) => (slot === ability.slot ? i + 1 : null))
+.filter((step) => step !== null)
+.slice(0, 4);
+const isMax = occurrences.length >= 4;
 return (
 <button
 key={ability.slot}
-className="ability-row-btn"
-onClick={() => setAbilityOrder((prev) => [...prev, ability.slot])}
-title={`${ability.name} を取得順に追加`}
+className={`ability-row-btn${isMax ? " ability-row-max" : ""}`}
+onClick={() => {
+if (abilityOrder.filter((slot) => slot === ability.slot).length >= 4) {
+setShopNotice(`${ability.name}は最大4ポイントです`);
+if (shopNoticeTimerRef.current) clearTimeout(shopNoticeTimerRef.current);
+shopNoticeTimerRef.current = setTimeout(() => setShopNotice(""), 2600);
+return;
+}
+setAbilityOrder((prev) => [...prev, ability.slot]);
+}}
+title={isMax ? `${ability.name} は最大4ポイントです` : `${ability.name} を取得順に追加`}
 >
 <span className="ability-row-name">
 {ability.image && <img src={ability.image} alt="" />}
 {ability.slot}. {ability.name}
 </span>
 <span className="ability-track" aria-hidden="true">
-{steps.map((step) => (
+{occurrences.map((step, occurrenceIndex) => (
 <span
 key={step}
 className="ability-marker"
 style={{ left: `${((step - 0.5) / Math.max(abilityOrder.length, 1)) * 100}%` }}
 >
-◆{step}
+◆{tierLabels[occurrenceIndex]}
 </span>
 ))}
 </span>
