@@ -857,12 +857,13 @@ return;
 }
 setAbilityOrder((prev) => [...prev, ability.slot]);
 }}
-title={isMax ? `${ability.name} は最大4ポイントです` : `${ability.name} を取得順に追加`}
+title={ability.name}
+aria-label={isMax ? `${ability.name} は最大4ポイントです` : `${ability.name} を取得順に追加`}
 >
-<span className="ability-row-name">
+<span className="ability-row-icon">
 {ability.image && <img src={ability.image} alt="" />}
-{ability.slot}. {ability.name}
 </span>
+<span className="ability-tooltip" aria-hidden="true">{ability.slot}. {ability.name}</span>
 <span className="ability-track" aria-hidden="true">
 {occurrences.map((step, occurrenceIndex) => (
 <span

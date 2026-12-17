@@ -832,17 +832,25 @@ body:has(.builder-app) .site-footer { display: none; }
 .ability-heading { line-height: 1.35; margin-bottom: 8px; }
 .ability-rows { display: flex; flex-direction: column; gap: 6px; }
 .ability-row-btn {
+  position: relative;
   display: flex; align-items: center; gap: 8px; width: 100%; height: 46px; flex: none;
   padding: 6px 8px; border-radius: 2px; text-align: left;
   border: 1px solid var(--border); background: var(--panel2); font-size: 12.5px;
 }
 .ability-row-btn:hover { border-color: var(--brass-dim); }
 .ability-row-max { opacity: .72; }
-.ability-row-name {
-  display: flex; align-items: center; gap: 6px; flex: 0 0 44%; min-width: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.ability-row-icon { display: flex; align-items: center; flex: none; }
+.ability-row-icon img { width: 30px; height: 30px; border-radius: 2px; flex: none; }
+.ability-tooltip {
+  position: absolute; left: 44px; bottom: calc(100% + 6px); z-index: 80;
+  padding: 5px 9px; border: 1px solid var(--brass-dim); border-radius: 2px;
+  background: #101a14; color: var(--cream); font-size: 12.5px; white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0,0,0,.55); pointer-events: none;
+  opacity: 0; transform: translateY(3px); transition: opacity .12s ease, transform .12s ease;
 }
-.ability-row-name img { width: 26px; height: 26px; border-radius: 2px; flex: none; }
+.ability-row-btn:hover .ability-tooltip,
+.ability-row-btn:focus-visible .ability-tooltip,
+.ability-row-btn:active .ability-tooltip { opacity: 1; transform: translateY(0); }
 .ability-track {
   position: relative; flex: 1; min-width: 0; height: 24px;
   background: rgba(0, 0, 0, .38); border: 1px solid var(--border-soft); border-radius: 2px;
