@@ -759,7 +759,7 @@ onChange={(e) => setImportCode(e.target.value)}
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
 <span className={counted.length > 12? "slot-over-text": ""}>
-使用中 {counted.length} / 12{counted.length > 12? ` (超過 ${counted.length - 12})`: ` (残り ${12 - counted.length})`}
+使用中 {counted.length} / 12{counted.length > 12? ` (超過 ${counted.length - 12})`: ""}
 </span>
 <span className={activeEntries.length > 4? "slot-over-text": ""}>
 アクティブ {activeEntries.length} / 4
@@ -767,21 +767,20 @@ onChange={(e) => setImportCode(e.target.value)}
 <span>追加先: {targetSection?.title}</span>
 </div>
 <div className="slot-pips" aria-label={`スロット使用中 ${counted.length} / 12`}>
-{Array.from({ length: 12}, (_, i) => {
+<div className="slot-grid">
+{[0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11].map((i) => {
 const used = counted[i];
 return (
 <span
 key={i}
 className={`slot-pip ${used? `filled ${used.item.slot}`: ""} ${counted.length > 12? "over": ""}`}
-title={used? used.item.name: "空きスロット"}
+title={used? `${i + 1}. ${used.item.name}`: `${i + 1}. 空きスロット`}
 >
 {used?.item.image? <img src={used.item.image} alt="" />: i + 1}
 </span>
 );
 })}
-<span className="slot-pips-label">
-{counted.length > 12? `⚠ 12スロット超過 (${counted.length - 12}個多い)`: counted.length === 12? "12スロット満杯": `あと${12 - counted.length}個入れられる`}
-</span>
+</div>
 <span className="active-pips" aria-label={`アクティブ使用中 ${activeEntries.length} / 4`}>
 {Array.from({ length: 4}, (_, i) => (
 <span key={i} className={`active-pip ${i < activeEntries.length? "filled": ""} ${activeEntries.length > 4? "over": ""}`}>
@@ -789,6 +788,9 @@ title={used? used.item.name: "空きスロット"}
 </span>
 ))}
 </span>
+{counted.length > 12 && (
+<span className="slot-pips-label">⚠ 12スロット超過 ({counted.length - 12}個多い)</span>
+)}
 </div>
 <div className="investment">
 {Object.keys(SLOT_LABELS).map((slot) => {
@@ -831,29 +833,43 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 ))}
 </details>
 
-<h3>アビリティ取得順 (Ability Point Order)</h3>
-<div className="imbue-row">
-{hero?.abilities.map((ability) => (
+<h3 className="ability-heading">アビリティ取得順<br />(Ability Point Order)</h3>
+<div className="ability-rows">
+{hero?.abilities.map((ability) => {
+const steps = abilityOrder
+.map((slot, i) => (slot === ability.slot? i + 1: null))
+.filter((step) => step !== null);
+return (
 <button
 key={ability.slot}
-className="imbue-btn"
+className="ability-row-btn"
 onClick={() => setAbilityOrder((prev) => [...prev, ability.slot])}
+title={`${ability.name} を取得順に追加`}
 >
+<span className="ability-row-name">
 {ability.image && <img src={ability.image} alt="" />}
 {ability.slot}. {ability.name}
-</button>
+</span>
+<span className="ability-track" aria-hidden="true">
+{steps.map((step) => (
+<span
+key={step}
+className="ability-marker"
+style={{ left: `${((step - 0.5) / Math.max(abilityOrder.length, 1)) * 100}%` }}
+>
+◆{step}
+</span>
 ))}
+</span>
+</button>
+);
+})}
+</div>
+<div className="row ability-actions">
 <button className="btn btn-small" onClick={() => setAbilityOrder((prev) => prev.slice(0, -1))}>
 1つ戻す
 </button>
 <button className="btn btn-small" onClick={() => setAbilityOrder([])}>クリア</button>
-</div>
-<div className="ability-order">
-{abilityOrder.map((slot, i) => (
-<span key={i} className="ability-step">
-{i + 1}. {hero?.abilities[slot - 1]?.name}
-</span>
-))}
 {abilityOrder.length === 0 && <span className="muted">アビリティを押して順番に追加</span>}
 </div>
 
