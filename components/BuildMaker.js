@@ -1073,7 +1073,6 @@ value={section.title}
 onChange={(e) => updateSection(section.id, { title: e.target.value})}
 aria-label="セクション名"
 />
-<span className="badge badge-count">{section.items.length}個{section.optional? " (数えない)": ""}</span>
 {section.optional && <span className="badge badge-optional">任意 OPTIONAL</span>}
 <button className="btn btn-small" onClick={() => setTargetSectionId(section.id)}>
 追加先
