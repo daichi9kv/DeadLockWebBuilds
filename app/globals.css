@@ -927,3 +927,5 @@ button.slot-pip:disabled { cursor: default; opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) { .detail-mobile-sheet { animation: none; } }
 }
+
+@media (max-width: 860px) { .detail-toggle-btn { display: none; } }
