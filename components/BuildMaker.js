@@ -973,7 +973,7 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 </div>
 
 <details className="stat-totals" open>
-<summary>ステータス合計（任意セクション・条件付き効果・投資ボーナスは含まない）</summary>
+<summary>ステータス合計（ゲーム内の逓減計算・任意セクション・条件付き効果・投資ボーナスは含まない）</summary>
 {statTotals.length === 0? (
 <p className="stat-totals-empty">アイテムを入れると合計が表示されます</p>
 ): statTotals.map((group) => (
