@@ -1084,8 +1084,8 @@ onClick={() => updateSection(section.id, { optional:!section.optional})}
 >
 {section.optional? "必須にする": "任意にする"}
 </button>
-<button className="btn btn-small" onClick={() => moveSection(section.id, -1)}>↑</button>
-<button className="btn btn-small" onClick={() => moveSection(section.id, 1)}>↓</button>
+<button className="btn btn-small section-move-btn" onClick={() => moveSection(section.id, -1)}>↑</button>
+<button className="btn btn-small section-move-btn" onClick={() => moveSection(section.id, 1)}>↓</button>
 <button
 className="btn btn-small btn-danger"
 onClick={() => setSections((prev) => prev.filter((s) => s.id!== section.id))}

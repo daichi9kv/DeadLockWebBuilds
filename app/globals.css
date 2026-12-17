@@ -793,6 +793,8 @@ body:has(.builder-app) .site-footer { display: none; }
   }
   /* 幅プリセットボタンはPCでは出さない (右下端ドラッグで変更) */
   .section-width-ctl { display: none; }
+  /* セクション上下矢印はPCでは出さない (ドラッグで並び替え) */
+  .section-move-btn { display: none; }
   /* セクション高さ: 設定時はその高さで固定し、アイテム欄が内部スクロール */
   .section-slot { height: var(--section-height, auto); }
   .section-card { display: flex; flex-direction: column; }
