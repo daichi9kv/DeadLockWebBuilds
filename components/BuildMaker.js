@@ -50,7 +50,9 @@ const [targetSectionId, setTargetSectionId] = useState(null);
 const [shopSlot, setShopSlot] = useState("weapon");
 const [search, setSearch] = useState("");
 const [selectedItemId, setSelectedItemId] = useState(null);
-const [shopOpen, setShopOpen] = useState(false); // スマホ: ショップポップアップの開閉
+const [shopOpen, setShopOpen] = useState(false); // ショップポップアップの開閉 (PC/スマホ共通)
+const [isMobile, setIsMobile] = useState(false);
+const [shopWin, setShopWin] = useState(null); // PC: {x,y,w,h} 位置とサイズ
 const [shopNotice, setShopNotice] = useState("");
 const [savedBuilds, setSavedBuilds] = useState([]);
 const [message, setMessage] = useState("");
@@ -68,9 +70,94 @@ const buildScrollRef = useRef(null);
 const shopScrollRef = useRef(null);
 const autoScrollRafRef = useRef(null);
 const shopNoticeTimerRef = useRef(null);
+const shopWinRef = useRef(null);
+const winDragRef = useRef(null);
 
 const targetSection =
 sections.find((s) => s.id === targetSectionId) || sections[0];
+
+// ---- PCショップウィンドウ (移動/リサイズ/位置記憶) ----
+function defaultShopWin() {
+const w = Math.min(580, Math.max(360, window.innerWidth * 0.42));
+const h = Math.min(780, Math.max(420, window.innerHeight - 110));
+return { x: Math.max(8, window.innerWidth - w - 24), y: 84, w, h };
+}
+function clampShopWin(win) {
+const w = Math.min(Math.max(340, win.w), window.innerWidth - 16);
+const h = Math.min(Math.max(380, win.h), window.innerHeight - 16);
+return {
+w, h,
+x: Math.min(Math.max(0, win.x), Math.max(0, window.innerWidth - w)),
+y: Math.min(Math.max(0, win.y), Math.max(0, window.innerHeight - h)),
+};
+}
+function applyShopWin(win, save = false) {
+const clamped = clampShopWin(win);
+shopWinRef.current = clamped;
+setShopWin(clamped);
+if (save) {
+try { localStorage.setItem("deadlock-shop-window", JSON.stringify(clamped)); } catch {}
+}
+}
+function openShop() {
+if (window.innerWidth > 860 && !shopWinRef.current) applyShopWin(defaultShopWin());
+setShopOpen(true);
+}
+function resetShopWin() { applyShopWin(defaultShopWin(), true); }
+function startWindowDrag(e, mode) {
+if (window.innerWidth <= 860) return;
+if (e.pointerType === "mouse" && e.button !== 0) return;
+if (e.target.closest("button")) return;
+const win = shopWinRef.current || defaultShopWin();
+winDragRef.current = { mode, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, orig: { ...win } };
+e.preventDefault();
+}
+useEffect(() => {
+const mq = window.matchMedia("(max-width: 860px)");
+const update = () => setIsMobile(mq.matches);
+update();
+mq.addEventListener?.("change", update);
+try {
+const saved = JSON.parse(localStorage.getItem("deadlock-shop-window") || "null");
+if (saved && [saved.x, saved.y, saved.w, saved.h].every(Number.isFinite)) applyShopWin(saved);
+} catch {}
+function onMove(e) {
+const d = winDragRef.current;
+if (!d || e.pointerId !== d.pointerId) return;
+const dx = e.clientX - d.startX;
+const dy = e.clientY - d.startY;
+const o = d.orig;
+let next = { ...o };
+if (d.mode === "move") next = { ...o, x: o.x + dx, y: o.y + dy };
+else {
+if (d.mode.includes("e")) next.w = o.w + dx;
+if (d.mode.includes("s")) next.h = o.h + dy;
+if (d.mode.includes("w")) { next.x = o.x + dx; next.w = o.w - dx; }
+if (d.mode.includes("n")) { next.y = o.y + dy; next.h = o.h - dy; }
+}
+applyShopWin(next);
+e.preventDefault();
+}
+function onUp(e) {
+const d = winDragRef.current;
+if (!d || e.pointerId !== d.pointerId) return;
+winDragRef.current = null;
+if (shopWinRef.current) applyShopWin(shopWinRef.current, true);
+}
+function onResize() { if (shopWinRef.current) applyShopWin(shopWinRef.current); }
+window.addEventListener("pointermove", onMove, { passive: false });
+window.addEventListener("pointerup", onUp);
+window.addEventListener("pointercancel", onUp);
+window.addEventListener("resize", onResize);
+return () => {
+mq.removeEventListener?.("change", update);
+window.removeEventListener("pointermove", onMove);
+window.removeEventListener("pointerup", onUp);
+window.removeEventListener("pointercancel", onUp);
+window.removeEventListener("resize", onResize);
+};
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, []);
 
 useEffect(() => {
 buildStorage.list().then(setSavedBuilds).catch(() => {});
@@ -321,7 +408,7 @@ if (!shopOpen) return;
 function onKey(e) { if (e.key === "Escape") setShopOpen(false); }
 window.addEventListener("keydown", onKey);
 const prevOverflow = document.documentElement.style.overflow;
-document.documentElement.style.overflow = "hidden";
+if (window.innerWidth <= 860) document.documentElement.style.overflow = "hidden";
 return () => {
 window.removeEventListener("keydown", onKey);
 document.documentElement.style.overflow = prevOverflow;
@@ -529,6 +616,9 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 <button className="btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
 ゲーム連携
 </button>
+<button className="btn btn-primary shop-open-btn" onClick={() => (shopOpen ? setShopOpen(false) : openShop())} aria-haspopup="dialog" aria-expanded={shopOpen}>
+{shopOpen ? "ショップを閉じる" : "ショップを開く"}
+</button>
 </div>
 {(message || error) && (
 <div className="builder-toast">
@@ -661,6 +751,7 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 </details>
 
 <div className="build-scroll" ref={buildScrollRef}>
+<div className="sections-grid">
 {sections.map((section, sectionIndex) => (
 <div key={section.id}>
 {drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.index === sectionIndex && (
@@ -722,7 +813,7 @@ return (
 <div
 data-item-tile={item.id}
 className={`item-tile ${selectedItemId === item.id? "selected": ""} ${drag?.active && drag.itemId === item.id? "dragging-source": ""}`}
-onClick={() => { if (!clickSuppressed()) setSelectedItemId(item.id);}}
+onClick={() => { if (!clickSuppressed()) { setSelectedItemId(item.id); openShop(); }}}
 onPointerDown={(e) => {
 if (e.target.closest("button")) return;
 startDrag(e, { type: "item", itemId: item.id, label: item.name, image: item.image});
@@ -757,7 +848,7 @@ onClick={(e) => { e.stopPropagation(); removeItem(item.id);}}
 {section.items.length === 0 && (
 <span
 className={`section-empty-drop ${drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id? "drop-over": ""}`}
-onClick={() => { setTargetSectionId(section.id); setShopOpen(true); }}
+onClick={() => { setTargetSectionId(section.id); openShop(); }}
 >
 {drag?.active && drag.type !== "section"? "ここにドロップで追加": "ショップからアイテムを追加（ここへドロップでも追加）"}
 </span>
@@ -769,6 +860,7 @@ onClick={() => { setTargetSectionId(section.id); setShopOpen(true); }}
 {drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.index >= sections.length && (
 <div className="section-drop-line" />
 )}
+</div>
 <button
 className="btn"
 onClick={() => {
@@ -849,12 +941,21 @@ placeholder="立ち回りや購入タイミングのメモ"
 <section
 className={`panel shop-panel ${shopOpen? "shop-open": ""}`}
 role={shopOpen? "dialog": undefined}
-aria-modal={shopOpen? true: undefined}
+aria-modal={shopOpen && isMobile? true: undefined}
 aria-label="ショップ"
+style={!isMobile && shopWin ? { left: shopWin.x, top: shopWin.y, width: shopWin.w, height: shopWin.h } : undefined}
 >
-<div className="shop-head">
+<div
+className="shop-head shop-titlebar"
+onPointerDown={(e) => startWindowDrag(e, "move")}
+onDoubleClick={() => { if (!isMobile) resetShopWin(); }}
+title={isMobile ? undefined : "ドラッグで移動 / ダブルクリックで位置・サイズを初期化"}
+>
 <h2>ショップ</h2>
 <span className="shop-target">追加先: {targetSection?.title}</span>
+{!isMobile && (
+<button className="shop-reset" aria-label="ショップの位置とサイズを初期化" title="位置・サイズを初期化" onClick={resetShopWin}>↺</button>
+)}
 <button className="shop-close" aria-label="ショップを閉じる" onClick={() => setShopOpen(false)}>✕</button>
 </div>
 <div className="shop-tabs">
@@ -974,6 +1075,14 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 <span>{totalSouls.toLocaleString()} souls・{counted.length}/12・アクティブ{activeEntries.length}/4</span>
 <button className="btn btn-primary" onClick={() => setShopOpen(false)}>ビルドに戻る</button>
 </div>
+{!isMobile && shopOpen && ["n","s","e","w","ne","nw","se","sw"].map((dir) => (
+<span
+key={dir}
+className={`shop-resize shop-resize-${dir}`}
+onPointerDown={(e) => startWindowDrag(e, dir)}
+aria-hidden="true"
+/>
+))}
 </section>
 </div>
 
@@ -985,7 +1094,7 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 </div>
 <button
 className="mobile-shop-btn"
-onClick={() => setShopOpen(true)}
+onClick={openShop}
 aria-haspopup="dialog"
 >
 ショップを開く

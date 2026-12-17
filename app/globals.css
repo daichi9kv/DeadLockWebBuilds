@@ -648,3 +648,78 @@ body:has(.builder-app) .site-footer { display: none; }
   }
   .shop-foot .btn { padding: 12px 18px; font-size: 15px; white-space: nowrap; }
 }
+
+/* ---------- PC: ビルド全面 + 移動/リサイズ可能なショップウィンドウ ---------- */
+@media (min-width: 861px) {
+  .builder-grid { grid-template-columns: minmax(0, 1fr); }
+  .build-panel { width: 100%; }
+  .sections-grid { display: grid; grid-template-columns: 1fr; gap: 0 14px; align-items: start; }
+  @media (min-width: 1250px) {
+    .sections-grid { grid-template-columns: 1fr 1fr; }
+  }
+  .item-tile { width: 92px; font-size: 11.5px; padding: 8px 4px; }
+  .item-tile img { width: 54px; height: 54px; }
+  .summary-bar { font-size: 14.5px; }
+  .stat-totals { font-size: 13.5px; }
+  .section-empty-drop { cursor: pointer; }
+  .section-empty-drop:hover { color: var(--brass-light); border-color: var(--brass-dim); }
+
+  .shop-panel { display: none !important; }
+  .shop-panel.shop-open {
+    display: flex !important; position: fixed; z-index: 120;
+    /* left/top/width/height はインラインスタイル (未設定時は右側に既定配置) */
+    right: 24px; top: 84px; width: min(580px, 42vw); height: min(780px, calc(100dvh - 110px));
+    padding: 12px; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .7), 0 0 0 1px rgba(201, 162, 75, .35);
+    animation: shop-pop-pc .16s ease-out;
+  }
+  @keyframes shop-pop-pc { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .shop-panel.shop-open { animation: none; } }
+  .shop-titlebar {
+    cursor: move; user-select: none; -webkit-user-select: none; touch-action: none;
+    align-items: center; flex: none;
+    border-bottom: 1px solid var(--border-soft); padding-bottom: 8px; margin-bottom: 10px;
+  }
+  .shop-titlebar h2 { border-bottom: none; margin: 0; padding: 0; font-size: 17px; }
+  .shop-titlebar h2::before { content: "⠿ "; color: var(--brass-dim); }
+  .shop-target {
+    display: block; flex: 1; min-width: 0; color: var(--muted); font-size: 12.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .shop-reset, .shop-close {
+    display: flex; align-items: center; justify-content: center; flex: none;
+    width: 32px; height: 32px; border-radius: 50%; font-size: 15px;
+    border: 1px solid var(--border); background: var(--bg-deep); color: var(--text);
+  }
+  .shop-reset:hover, .shop-close:hover { color: var(--brass-light); border-color: var(--brass); }
+  .shop-scroll { min-height: 0; }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 7px; }
+  .shop-item { width: auto; min-height: 90px; }
+  .detail-panel { bottom: 62px; max-height: 58%; }
+  .shop-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex: none; padding-top: 10px; margin-top: 8px;
+    border-top: 1px solid var(--border-soft); font-size: 12.5px; color: var(--muted);
+  }
+  .shop-notice {
+    display: block; position: fixed; z-index: 200; top: 14px; left: 50%;
+    transform: translateX(-50%); max-width: min(90vw, 640px);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding: 8px 14px; border-radius: 2px; font-size: 13.5px; font-weight: 700;
+    color: #221806; background: linear-gradient(180deg, #e8cd8c, var(--brass));
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .55); pointer-events: none;
+  }
+  .shop-resize { position: absolute; z-index: 50; touch-action: none; }
+  .shop-resize-n { top: 0; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+  .shop-resize-s { bottom: 0; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+  .shop-resize-e { right: 0; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+  .shop-resize-w { left: 0; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+  .shop-resize-ne { top: 0; right: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+  .shop-resize-nw { top: 0; left: 0; width: 16px; height: 16px; cursor: nwse-resize; }
+  .shop-resize-se { bottom: 0; right: 0; width: 18px; height: 18px; cursor: nwse-resize; }
+  .shop-resize-se::after {
+    content: ""; position: absolute; right: 3px; bottom: 3px; width: 10px; height: 10px;
+    border-right: 2px solid var(--brass); border-bottom: 2px solid var(--brass); opacity: .8;
+  }
+  .shop-resize-sw { bottom: 0; left: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+}
