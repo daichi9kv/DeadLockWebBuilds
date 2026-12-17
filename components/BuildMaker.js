@@ -827,7 +827,7 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 >
 新規
 </button>
-<button className="btn" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。", "copy_build_text")}>
+<button className="btn top-right-group" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。", "copy_build_text")}>
 テキストコピー
 </button>
 <button className="btn" onClick={copyShareUrl}>
@@ -836,11 +836,11 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 <button className="btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
 ゲーム連携
 </button>
-<button className="btn btn-primary shop-open-btn" onClick={() => (shopOpen ? setShopOpen(false) : openShop())} aria-haspopup="dialog" aria-expanded={shopOpen}>
-{shopOpen ? "ショップを閉じる" : "ショップを開く"}
-</button>
 <button className="btn detail-toggle-btn" onClick={toggleDetailOpen} aria-expanded={detailOpen}>
 {detailOpen ? "詳細を閉じる" : "詳細を開く"}
+</button>
+<button className="btn btn-primary shop-open-btn" onClick={() => (shopOpen ? setShopOpen(false) : openShop())} aria-haspopup="dialog" aria-expanded={shopOpen}>
+{shopOpen ? "ショップを閉じる" : "ショップを開く"}
 </button>
 </div>
 {(message || error) && (
