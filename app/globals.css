@@ -723,3 +723,44 @@ body:has(.builder-app) .site-footer { display: none; }
   }
   .shop-resize-sw { bottom: 0; left: 0; width: 16px; height: 16px; cursor: nesw-resize; }
 }
+
+/* ---------- セクション自由配置 (幅変更 + 横並び) ---------- */
+.sections-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.section-slot {
+  position: relative; box-sizing: border-box;
+  flex: 0 1 calc(var(--section-width, 50%) - 12px);
+  min-width: min(320px, 100%);
+  max-width: 100%;
+}
+.section-slot .section-card { margin-bottom: 0; height: 100%; box-sizing: border-box; position: relative; }
+.section-drop-line {
+  position: absolute; top: 0; bottom: 0; width: 4px; height: auto; margin: 0; z-index: 5;
+  background: linear-gradient(180deg, var(--brass-light), var(--brass));
+  border-radius: 2px; box-shadow: 0 0 10px rgba(201, 162, 75, .9); pointer-events: none;
+}
+.section-drop-line.before { left: -8px; }
+.section-drop-line.after { right: -8px; }
+.section-width-ctl { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.section-width-label, .section-width-value { font-size: 11.5px; color: var(--muted); }
+.section-width-ctl .btn.width-selected {
+  border-color: var(--brass); color: #221806;
+  background: linear-gradient(180deg, #dcb968, var(--brass)); font-weight: 800;
+}
+.section-resize-handle { display: none; }
+@media (min-width: 861px) {
+  .section-resize-handle {
+    display: block; position: absolute; top: 6px; right: -3px; bottom: 6px; width: 10px;
+    cursor: ew-resize; touch-action: none; z-index: 4; border-radius: 2px;
+  }
+  .section-resize-handle::after {
+    content: ""; position: absolute; top: 50%; right: 3px; width: 3px; height: 44px;
+    transform: translateY(-50%); border-radius: 2px;
+    background: rgba(201, 162, 75, .35);
+  }
+  .section-resize-handle:hover::after { background: var(--brass); box-shadow: 0 0 8px rgba(201,162,75,.8); }
+}
+@media (max-width: 860px) {
+  /* スマホは縦積み (幅プリセットはPC表示用に保存される) */
+  .section-slot { flex: 1 1 100%; min-width: 0; }
+  .section-width-ctl { margin-left: 0; }
+}

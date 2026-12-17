@@ -10,6 +10,20 @@ import { aggregateStats, formatStatTotal} from "../lib/stat-totals.js";
 
 const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
 const PRICE_TIERS = [800, 1600, 3200, 6400];
+// セクション幅 (%): 横に並べられるよう flex-wrap で流す。サイト専用メタデータで
+// ゲーム用コードには含まれない (lib/build-code.js は未知フィールドを無視する)。
+const WIDTH_PRESETS = [
+{ label: "狭い", value: 33 },
+{ label: "標準", value: 50 },
+{ label: "広い", value: 66 },
+{ label: "全幅", value: 100 },
+];
+const DEFAULT_SECTION_WIDTH = 50;
+function clampSectionWidth(w) {
+const n = Number(w);
+if (!Number.isFinite(n)) return DEFAULT_SECTION_WIDTH;
+return Math.min(100, Math.max(25, Math.round(n)));
+}
 
 let sectionSeq = 0;
 function newSection(title = "新しいセクション", optional = false) {
@@ -19,6 +33,7 @@ id: `section-${Date.now()}-${sectionSeq}`,
 title,
 description: "",
 optional,
+width: DEFAULT_SECTION_WIDTH,
 items: [],
 };
 }
@@ -72,6 +87,8 @@ const autoScrollRafRef = useRef(null);
 const shopNoticeTimerRef = useRef(null);
 const shopWinRef = useRef(null);
 const winDragRef = useRef(null);
+const sectionsGridRef = useRef(null);
+const widthDragRef = useRef(null);
 
 const targetSection =
 sections.find((s) => s.id === targetSectionId) || sections[0];
@@ -293,16 +310,62 @@ return {...s, items};
 }
 
 
+// ---- セクション幅のドラッグ変更 (PC: 右端を掴む) ----
+function startWidthDrag(e, section) {
+if (window.innerWidth <= 860) return;
+if (e.pointerType === "mouse" && e.button !== 0) return;
+const grid = sectionsGridRef.current;
+if (!grid) return;
+widthDragRef.current = {
+pointerId: e.pointerId,
+sectionId: section.id,
+startX: e.clientX,
+startWidth: clampSectionWidth(section.width),
+gridWidth: grid.getBoundingClientRect().width,
+};
+e.preventDefault();
+e.stopPropagation();
+}
+useEffect(() => {
+function onMove(e) {
+const d = widthDragRef.current;
+if (!d || e.pointerId !== d.pointerId) return;
+const next = clampSectionWidth(d.startWidth + ((e.clientX - d.startX) / d.gridWidth) * 100);
+setSections((prev) => prev.map((sec) => (sec.id === d.sectionId && sec.width !== next ? { ...sec, width: next } : sec)));
+e.preventDefault();
+}
+function onUp(e) {
+if (widthDragRef.current && e.pointerId === widthDragRef.current.pointerId) widthDragRef.current = null;
+}
+window.addEventListener("pointermove", onMove, { passive: false });
+window.addEventListener("pointerup", onUp);
+window.addEventListener("pointercancel", onUp);
+return () => {
+window.removeEventListener("pointermove", onMove);
+window.removeEventListener("pointerup", onUp);
+window.removeEventListener("pointercancel", onUp);
+};
+}, []);
+
 // ---- ドラッグ&ドロップ (Pointer Events: マウス/タッチ両対応) ----
 function hitTestDrop(x, y, d) {
 const el = document.elementFromPoint(x, y);
 if (!el) return null;
 if (d.type === "section") {
 const card = el.closest("[data-section-card]");
-if (!card) return null;
+if (!card) {
+// セクション群の余白 (右側/下側) へ落としたら末尾へ
+if (el.closest(".sections-grid")) return { kind: "section", index: sections.length, hoverIndex: sections.length - 1, side: "after" };
+return null;
+}
 const rect = card.getBoundingClientRect();
-const index = Number(card.dataset.sectionIndex) + (y > rect.top + rect.height / 2 ? 1 : 0);
-return { kind: "section", index};
+const hoverIndex = Number(card.dataset.sectionIndex);
+// 横並び配置: 上下端付近は前/後ろ、中央帯は左右半分で「横に置く」判定
+let after;
+if (y < rect.top + rect.height * 0.22) after = false;
+else if (y > rect.bottom - rect.height * 0.22) after = true;
+else after = x > rect.left + rect.width / 2;
+return { kind: "section", index: hoverIndex + (after ? 1 : 0), hoverIndex, side: after ? "after" : "before" };
 }
 const itemsBox = el.closest("[data-section-items]");
 const card = el.closest("[data-section-card]");
@@ -431,6 +494,7 @@ setSections(
 (data.sections?.length? data.sections: defaultSections()).map((s) => ({
 ...newSection(s.title || "セクション", Boolean(s.optional)),
 ...s,
+width: clampSectionWidth(s.width),
 items: s.items || [],
 })),
 );
@@ -674,7 +738,7 @@ onChange={(e) => setImportCode(e.target.value)}
 <div className="builder-grid">
 {/* ビルド側 */}
 <section className="panel build-panel">
-<h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・移動</span></h2>
+<h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・横配置 / 右端ドラッグ・幅ボタンで幅変更</span></h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
 <span className={counted.length > 12? "slot-over-text": ""}>
@@ -751,11 +815,15 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 </details>
 
 <div className="build-scroll" ref={buildScrollRef}>
-<div className="sections-grid">
+<div className="sections-grid" ref={sectionsGridRef}>
 {sections.map((section, sectionIndex) => (
-<div key={section.id}>
-{drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.index === sectionIndex && (
-<div className="section-drop-line" />
+<div
+key={section.id}
+className="section-slot"
+style={{ "--section-width": `${clampSectionWidth(section.width)}%` }}
+>
+{drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.hoverIndex === sectionIndex && (
+<div className={`section-drop-line ${drag.drop.side}`} />
 )}
 <div
 data-section-card={section.id}
@@ -793,6 +861,20 @@ onClick={() => setSections((prev) => prev.filter((s) => s.id!== section.id))}
 >
 削除
 </button>
+<span className="section-width-ctl" role="group" aria-label="セクションの幅">
+<span className="section-width-label">幅</span>
+{WIDTH_PRESETS.map((preset) => (
+<button
+key={preset.value}
+className={`btn btn-small ${clampSectionWidth(section.width) === preset.value ? "width-selected" : ""}`}
+onClick={() => updateSection(section.id, { width: preset.value })}
+title={`幅を${preset.label} (${preset.value}%) にする`}
+>
+{preset.label}
+</button>
+))}
+<span className="section-width-value">{clampSectionWidth(section.width)}%</span>
+</span>
 </div>
 <textarea
 className="section-desc"
@@ -854,12 +936,15 @@ onClick={() => { setTargetSectionId(section.id); openShop(); }}
 </span>
 )}
 </div>
+<span
+className="section-resize-handle"
+title="ドラッグでセクションの幅を変更"
+onPointerDown={(e) => startWidthDrag(e, section)}
+aria-hidden="true"
+/>
 </div>
 </div>
 ))}
-{drag?.active && drag.type === "section" && drag.drop?.kind === "section" && drag.drop.index >= sections.length && (
-<div className="section-drop-line" />
-)}
 </div>
 <button
 className="btn"
