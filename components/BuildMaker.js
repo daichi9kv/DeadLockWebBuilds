@@ -73,6 +73,7 @@ const [targetSectionId, setTargetSectionId] = useState(null);
 const [shopSlot, setShopSlot] = useState("weapon");
 const [search, setSearch] = useState("");
 const [selectedItemId, setSelectedItemId] = useState(null);
+const [detailOpen, setDetailOpen] = useState(true); // アイテム詳細パネル (PC: セクション右 / スマホ: 下部シート)
 const [shopOpen, setShopOpen] = useState(false); // ショップポップアップの開閉 (PC/スマホ共通)
 const [isMobile, setIsMobile] = useState(false);
 const [shopWin, setShopWin] = useState(null); // PC: {x,y,w,h} 位置とサイズ
@@ -147,6 +148,8 @@ const update = () => setIsMobile(mq.matches);
 update();
 mq.addEventListener?.("change", update);
 try {
+const savedDetail = localStorage.getItem("deadlock-detail-open");
+if (savedDetail !== null) setDetailOpen(savedDetail === "1");
 const saved = JSON.parse(localStorage.getItem("deadlock-shop-window") || "null");
 if (saved && [saved.x, saved.y, saved.w, saved.h].every(Number.isFinite)) applyShopWin(saved);
 } catch {}
@@ -294,8 +297,28 @@ showShopNotice(`✓ ${item.name}を追加`);
 }
 return result.action;
 }
-function addItem(item) {
+// 詳細表示: ホバーは開いているときだけ更新し、クリック/購入は開いて固定する
+function hoverItemDetail(item) {
+if (!detailOpen || dragRef.current?.active) return;
 setSelectedItemId(item.id);
+}
+function pinItemDetail(item) {
+setSelectedItemId(item.id);
+setDetailOpen(true);
+try { localStorage.setItem("deadlock-detail-open", "1"); } catch {}
+}
+function toggleDetailOpen() {
+setDetailOpen((prev) => {
+try { localStorage.setItem("deadlock-detail-open", prev ? "0" : "1"); } catch {}
+return !prev;
+});
+}
+function closeDetail() {
+setDetailOpen(false);
+try { localStorage.setItem("deadlock-detail-open", "0"); } catch {}
+}
+function addItem(item) {
+pinItemDetail(item);
 if (!targetSection) return;
 tryAddItem(item, targetSection.id);
 }
@@ -306,7 +329,7 @@ if (!item) { setPendingReplaceId(null); return; }
 const replaced = counted[slotIndex]?.item;
 setSections((prev) => replaceSlotEntry(prev, slotIndex, item));
 setPendingReplaceId(null);
-setSelectedItemId(item.id);
+pinItemDetail(item);
 showShopNotice(`✓ ${replaced ? replaced.name + "を" : ""}${item.name}に入れ替えました`);
 }
 
@@ -499,7 +522,7 @@ if (d.type === "item") {
 setSections((prev) => moveItemEntry(prev, d.itemId, d.drop.sectionId, d.drop.index));
 } else if (d.type === "shop") {
 const item = itemsById.get(d.itemId);
-setSelectedItemId(d.itemId);
+if (item) pinItemDetail(item);
 setTargetSectionId(d.drop.sectionId);
 if (item) {
 const action = tryAddItem(item, d.drop.sectionId, d.drop.index);
@@ -691,6 +714,80 @@ i.name.toLowerCase().includes(search.toLowerCase()) ||
 i.className?.toLowerCase().includes(search.toLowerCase())),
 );
 
+const detailPanel = selectedItem ? (
+
+<div className="detail-panel detail-card">
+<div className="detail-head">
+<button className="detail-close" aria-label="詳細を閉じる" onClick={closeDetail}>×</button>
+{selectedItem.image && <img src={selectedItem.image} alt="" />}
+<div>
+<h3>{selectedItem.name}</h3>
+<div className="muted">
+{SLOT_LABELS[selectedItem.slot]} / ${selectedItem.cost.toLocaleString()}
+{selectedItem.active && activeLabelByItemId.get(selectedItem.id)
+? ` / ${activeLabelByItemId.get(selectedItem.id)}`
+: selectedItem.active
+? " / アクティブ"
+: ""}
+{selectedItem.imbue? " / 付与": ""}
+</div>
+</div>
+</div>
+{selectedItem.description && <p>{selectedItem.description}</p>}
+{selectedItem.stats?.length > 0 && (
+<ul className="detail-stats">
+{selectedItem.stats.map((line) => (
+<li key={line}>{line}</li>
+))}
+</ul>
+)}
+{selectedItem.active && selectedItem.cooldown && (
+<p>
+<strong>ACTIVE</strong> クールダウン {selectedItem.cooldown}秒
+</p>
+)}
+{selectedItem.imbue && selectedEntry && hero && (
+<div>
+<div>付与先アビリティ:</div>
+<div className="imbue-row">
+{hero.abilities.map((ability) => (
+<button
+key={ability.slot}
+className={`imbue-btn ${selectedEntry.entry.imbueAbilitySlot === ability.slot? "selected": ""}`}
+onClick={() => setImbue(selectedItem.id, ability.slot)}
+>
+{ability.image && <img src={ability.image} alt="" />}
+{ability.slot}. {ability.name}
+{selectedEntry.entry.imbueAbilitySlot === ability.slot? " ✓": ""}
+</button>
+))}
+</div>
+</div>
+)}
+<div className="row" style={{ display: "flex", gap: 8, marginTop: 10}}>
+{selectedEntry? (
+<button className="btn btn-danger" onClick={() => removeItem(selectedItem.id)}>
+ビルドから外す
+</button>
+): (
+<button className="btn btn-primary" onClick={() => addItem(selectedItem)}>
+{upgradeMaterialNames(sections, selectedItem, itemsById).length > 0 && !targetSection?.optional
+? `${upgradeMaterialNames(sections, selectedItem, itemsById).join("・")}をアップグレード`
+: counted.length >= 12 && !targetSection?.optional
+? "入れ替えるスロットを選んで追加"
+: `「${targetSection?.title}」に追加`}
+</button>
+)}
+</div>
+</div>
+) : (
+<div className="detail-panel detail-card detail-empty">
+<button className="detail-close" aria-label="詳細を閉じる" onClick={closeDetail}>×</button>
+<h3>アイテム詳細</h3>
+<p className="muted">アイテムにカーソルを合わせるか、クリックすると詳細が表示されます。</p>
+</div>
+);
+
 return (
 <div className="builder-app">
 <div className="builder-top">
@@ -741,6 +838,9 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 </button>
 <button className="btn btn-primary shop-open-btn" onClick={() => (shopOpen ? setShopOpen(false) : openShop())} aria-haspopup="dialog" aria-expanded={shopOpen}>
 {shopOpen ? "ショップを閉じる" : "ショップを開く"}
+</button>
+<button className="btn detail-toggle-btn" onClick={toggleDetailOpen} aria-expanded={detailOpen}>
+{detailOpen ? "詳細を閉じる" : "詳細を開く"}
 </button>
 </div>
 {(message || error) && (
@@ -825,8 +925,10 @@ return (
 <button
 type="button"
 key={i}
-disabled={!selectable}
-onClick={() => chooseReplaceSlot(i)}
+disabled={!used}
+onMouseEnter={() => { if (used) hoverItemDetail(used.item); }}
+onFocus={() => { if (used) hoverItemDetail(used.item); }}
+onClick={() => { if (selectable) chooseReplaceSlot(i); else if (used) pinItemDetail(used.item); }}
 className={`slot-pip ${used? `filled ${used.item.slot}`: ""} ${counted.length > 12? "over": ""} ${selectable? "replace-selectable": ""}`}
 title={selectable? `${i + 1}. ${used.item.name} と入れ替える`: used? `${i + 1}. ${used.item.name}`: `${i + 1}. 空きスロット`}
 aria-label={selectable? `スロット${i + 1} ${used.item.name} と入れ替える`: undefined}
@@ -1024,7 +1126,10 @@ return (
 <div
 data-item-tile={item.id}
 className={`item-tile ${selectedItemId === item.id? "selected": ""} ${drag?.active && drag.itemId === item.id? "dragging-source": ""}`}
-onClick={() => { if (!clickSuppressed()) { setSelectedItemId(item.id); openShop(); }}}
+onMouseEnter={() => hoverItemDetail(item)}
+onFocus={() => hoverItemDetail(item)}
+tabIndex={0}
+onClick={() => { if (!clickSuppressed()) pinItemDetail(item); }}
 onPointerDown={(e) => {
 if (e.target.closest("button")) return;
 startDrag(e, { type: "item", itemId: item.id, label: item.name, image: item.image});
@@ -1121,6 +1226,11 @@ placeholder="立ち回りや購入タイミングのメモ"
 )}
 </div>
 </div>
+{!isMobile && detailOpen && (
+<aside className="detail-column" aria-label="アイテム詳細">
+{detailPanel}
+</aside>
+)}
 </div>
 </section>
 
@@ -1177,7 +1287,9 @@ return (
 {tierItems.map((item) => (
 <button
 key={item.id}
-className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""} ${drag?.active && drag.type === "shop" && drag.itemId === item.id? "dragging-source": ""}`}
+className={`shop-item ${inBuildIds.has(item.id)? "in-build": ""} ${selectedItemId === item.id? "selected": ""} ${drag?.active && drag.type === "shop" && drag.itemId === item.id? "dragging-source": ""}`}
+onMouseEnter={() => hoverItemDetail(item)}
+onFocus={() => hoverItemDetail(item)}
 onClick={() => { if (!clickSuppressed()) addItem(item);}}
 onPointerDown={(e) => startDrag(e, { type: "shop", itemId: item.id, label: item.name, image: item.image})}
 title={`${item.name} (ドラッグでセクションへ追加)`}
@@ -1201,72 +1313,6 @@ title={`${item.name} (ドラッグでセクションへ追加)`}
 {catalog.fetchedAt? ` (${catalog.fetchedAt.slice(0, 10)})`: ""}
 </p>
 </div>
-{selectedItem && (
-<div className="detail-panel">
-<div className="detail-head">
-<button className="detail-close" aria-label="詳細を閉じる" onClick={() => setSelectedItemId(null)}>×</button>
-{selectedItem.image && <img src={selectedItem.image} alt="" />}
-<div>
-<h3>{selectedItem.name}</h3>
-<div className="muted">
-{SLOT_LABELS[selectedItem.slot]} / ${selectedItem.cost.toLocaleString()}
-{selectedItem.active && activeLabelByItemId.get(selectedItem.id)
-? ` / ${activeLabelByItemId.get(selectedItem.id)}`
-: selectedItem.active
-? " / アクティブ"
-: ""}
-{selectedItem.imbue? " / 付与": ""}
-</div>
-</div>
-</div>
-{selectedItem.description && <p>{selectedItem.description}</p>}
-{selectedItem.stats?.length > 0 && (
-<ul className="detail-stats">
-{selectedItem.stats.map((line) => (
-<li key={line}>{line}</li>
-))}
-</ul>
-)}
-{selectedItem.active && selectedItem.cooldown && (
-<p>
-<strong>ACTIVE</strong> クールダウン {selectedItem.cooldown}秒
-</p>
-)}
-{selectedItem.imbue && selectedEntry && hero && (
-<div>
-<div>付与先アビリティ:</div>
-<div className="imbue-row">
-{hero.abilities.map((ability) => (
-<button
-key={ability.slot}
-className={`imbue-btn ${selectedEntry.entry.imbueAbilitySlot === ability.slot? "selected": ""}`}
-onClick={() => setImbue(selectedItem.id, ability.slot)}
->
-{ability.image && <img src={ability.image} alt="" />}
-{ability.slot}. {ability.name}
-{selectedEntry.entry.imbueAbilitySlot === ability.slot? " ✓": ""}
-</button>
-))}
-</div>
-</div>
-)}
-<div className="row" style={{ display: "flex", gap: 8, marginTop: 10}}>
-{selectedEntry? (
-<button className="btn btn-danger" onClick={() => removeItem(selectedItem.id)}>
-ビルドから外す
-</button>
-): (
-<button className="btn btn-primary" onClick={() => addItem(selectedItem)}>
-{upgradeMaterialNames(sections, selectedItem, itemsById).length > 0 && !targetSection?.optional
-? `${upgradeMaterialNames(sections, selectedItem, itemsById).join("・")}をアップグレード`
-: counted.length >= 12 && !targetSection?.optional
-? "入れ替えるスロットを選んで追加"
-: `「${targetSection?.title}」に追加`}
-</button>
-)}
-</div>
-</div>
-)}
 <div className="shop-foot">
 <span>{totalSouls.toLocaleString()} souls・{counted.length}/12・アクティブ{activeEntries.length}/4</span>
 <button className="btn btn-primary" onClick={() => setShopOpen(false)}>ビルドに戻る</button>
@@ -1281,6 +1327,11 @@ aria-hidden="true"
 ))}
 </section>
 </div>
+{isMobile && detailOpen && selectedItem && (
+<div className="detail-mobile-sheet" role="dialog" aria-label="アイテム詳細">
+{detailPanel}
+</div>
+)}
 
 {shopNotice && <div className="shop-notice" role="status">{shopNotice}</div>}
 <div className="mobile-switch">

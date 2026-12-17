@@ -889,3 +889,35 @@ button.slot-pip:disabled { cursor: default; opacity: 1; }
 }
 .replace-banner .btn { margin-left: auto; }
 .upgrade-badge { color: var(--brass-light); font-weight: 700; }
+
+/* ---------- アイテム詳細: PCはセクション右の列 / スマホは下部シート ---------- */
+.shop-item.selected { border-color: var(--brass); box-shadow: 0 0 0 1px rgba(201, 162, 75, .4); }
+.detail-card { position: relative; }
+.detail-empty h3 { margin: 0 0 8px; font-size: 16px; }
+@media (min-width: 861px) {
+  .detail-column {
+    width: 302px; flex: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-left: 12px; border-left: 1px solid var(--border-soft);
+  }
+  .detail-column .detail-panel {
+    position: static; max-height: none; overflow: visible; margin: 0; min-height: 0;
+  }
+}
+@media (min-width: 861px) and (max-width: 1180px) {
+  .detail-column { width: 256px; }
+  .build-sidebar { width: 282px; }
+}
+@media (max-width: 860px) {
+  .detail-mobile-sheet {
+    position: fixed; left: 8px; right: 8px; z-index: 140;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    max-height: 56dvh; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .7);
+    animation: shop-pop .18s ease-out;
+  }
+  .detail-mobile-sheet .detail-panel {
+    position: static; max-height: none; overflow: visible; margin: 0; min-height: 0;
+  }
+  @media (prefers-reduced-motion: reduce) { .detail-mobile-sheet { animation: none; } }
+}
