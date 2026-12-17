@@ -536,3 +536,101 @@ body:has(.builder-app) .site-footer { display: none; }
   color: var(--brass-light); border-color: var(--brass); border-style: solid;
   background: rgba(201, 162, 75, .14); box-shadow: inset 0 0 24px rgba(201, 162, 75, .12);
 }
+
+/* ---------- スマホ: ビルド常時表示 + ショップポップアップ ---------- */
+.shop-backdrop { display: none; }
+.shop-head { display: flex; align-items: baseline; gap: 10px; }
+.shop-head h2 { flex: none; }
+.shop-target, .shop-close, .shop-foot, .shop-notice { display: none; }
+
+@media (max-width: 860px) {
+  /* ヘッダーを1〜2行で収まる大きさに */
+  body:has(.builder-app) .site-header { padding: 6px 10px; gap: 4px 10px; }
+  body:has(.builder-app) .site-logo { font-size: 15px; letter-spacing: .14em; }
+  .unofficial-badge { font-size: 10px; padding: 2px 7px; }
+  .site-nav { gap: 12px; }
+  .site-nav a { font-size: 12px; letter-spacing: .06em; }
+
+  /* 上部バー: ヒーロー+ビルド名 / ボタン群の2段で押しやすく */
+  .builder-top { gap: 6px; }
+  .builder-top .hero-menu { flex: 1 1 42%; }
+  .builder-top .hero-current { width: 100%; justify-content: center; padding: 8px 6px; }
+  .builder-top input[type="text"] { flex: 1 1 42%; min-width: 0; padding: 8px 10px; }
+  .builder-top .btn { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; }
+  .hero-picker { width: calc(100vw - 16px); max-height: 66dvh; }
+  .game-panel { width: calc(100vw - 16px); }
+  .builder-toast { z-index: 200; top: 6px; left: 0; right: 0; max-width: none; }
+
+  /* ビルド欄を主役に */
+  .builder-grid .panel { padding: 10px; }
+  .dnd-hint { display: none; }
+  .summary-bar { font-size: 12.5px; gap: 6px 10px; padding: 7px 9px; }
+  .investment-row { grid-template-columns: 62px 1fr auto; font-size: 11.5px; gap: 6px; }
+  .stat-totals { font-size: 12px; }
+  .stat-totals-slot { width: 52px; }
+  .section-head .btn-small { padding: 5px 7px; font-size: 12px; }
+  .item-tile { width: 72px; }
+  .item-tile .tile-remove { width: 22px; height: 22px; font-size: 13px; }
+  .section-empty-drop { cursor: pointer; }
+
+  /* 下部バー: 状況表示 + 大きいショップボタン */
+  .mobile-switch { gap: 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .mobile-switch .mobile-summary {
+    display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0;
+    text-align: left; font-size: 11.5px; line-height: 1.35;
+  }
+  .mobile-switch .mobile-summary strong { color: var(--brass-light); font-size: 13.5px; }
+  .mobile-switch .mobile-summary span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mobile-switch .mobile-shop-btn {
+    flex: 1.1; padding: 15px 8px; font-size: 16px;
+    background: linear-gradient(180deg, #dcb968, var(--brass)); color: #221806; border-color: #e8cd8c;
+  }
+
+  /* ショップはポップアップ (開いたときだけ表示) */
+  .shop-panel { display: none !important; }
+  .shop-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 110;
+    background: rgba(4, 8, 6, .66); backdrop-filter: blur(2px);
+  }
+  .shop-panel.shop-open {
+    display: flex !important; position: fixed; z-index: 120;
+    top: calc(8px + env(safe-area-inset-top)); bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 8px; right: 8px; padding: 12px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .7), 0 0 0 1px rgba(201, 162, 75, .35);
+    animation: shop-pop .18s ease-out;
+  }
+  @keyframes shop-pop { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .shop-panel.shop-open { animation: none; } }
+  .shop-head { align-items: center; border-bottom: 1px solid var(--border-soft); padding-bottom: 8px; margin-bottom: 10px; flex: none; }
+  .shop-head h2 { border-bottom: none; margin: 0; padding: 0; font-size: 18px; }
+  .shop-target {
+    display: block; flex: 1; min-width: 0; color: var(--muted); font-size: 12.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .shop-close {
+    display: flex; align-items: center; justify-content: center; flex: none;
+    width: 40px; height: 40px; border-radius: 50%; font-size: 16px;
+    border: 1px solid var(--border); background: var(--bg-deep); color: var(--text);
+  }
+  .shop-tabs { gap: 6px; }
+  .shop-tab { flex: 1; padding: 11px 4px; font-size: 14px; }
+  .shop-search { padding: 11px 12px; font-size: 16px; }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; }
+  .shop-item { width: auto; min-height: 88px; padding: 8px 3px; font-size: 11px; }
+  .shop-item img { width: 44px; height: 44px; }
+  .shop-grip { display: none; }
+  .detail-panel { left: 8px; right: 8px; bottom: 66px; max-height: 58%; z-index: 40; }
+  .shop-notice {
+    display: block; position: absolute; z-index: 50; left: 50%; bottom: 72px;
+    transform: translateX(-50%); max-width: 92%; text-align: center;
+    padding: 9px 14px; border-radius: 2px; font-size: 13.5px; font-weight: 700;
+    color: #221806; background: linear-gradient(180deg, #e8cd8c, var(--brass));
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .55); pointer-events: none;
+  }
+  .shop-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex: none; padding-top: 10px; margin-top: 8px;
+    border-top: 1px solid var(--border-soft); font-size: 12.5px; color: var(--muted);
+  }
+  .shop-foot .btn { padding: 12px 18px; font-size: 15px; white-space: nowrap; }
+}

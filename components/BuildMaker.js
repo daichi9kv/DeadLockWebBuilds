@@ -50,7 +50,8 @@ const [targetSectionId, setTargetSectionId] = useState(null);
 const [shopSlot, setShopSlot] = useState("weapon");
 const [search, setSearch] = useState("");
 const [selectedItemId, setSelectedItemId] = useState(null);
-const [mobilePane, setMobilePane] = useState("build"); // build | shop
+const [shopOpen, setShopOpen] = useState(false); // スマホ: ショップポップアップの開閉
+const [shopNotice, setShopNotice] = useState("");
 const [savedBuilds, setSavedBuilds] = useState([]);
 const [message, setMessage] = useState("");
 const [error, setError] = useState("");
@@ -66,6 +67,7 @@ const suppressClickRef = useRef(0);
 const buildScrollRef = useRef(null);
 const shopScrollRef = useRef(null);
 const autoScrollRafRef = useRef(null);
+const shopNoticeTimerRef = useRef(null);
 
 const targetSection =
 sections.find((s) => s.id === targetSectionId) || sections[0];
@@ -147,6 +149,9 @@ return null;
 function addItem(item) {
 setSelectedItemId(item.id);
 if (inBuildIds.has(item.id) ||!targetSection) return;
+setShopNotice(`✓ 「${item.name}」を「${targetSection.title}」に追加しました`);
+if (shopNoticeTimerRef.current) clearTimeout(shopNoticeTimerRef.current);
+shopNoticeTimerRef.current = setTimeout(() => setShopNotice(""), 2600);
 setSections((prev) =>
 prev.map((s) =>
 s.id === targetSection.id
@@ -212,11 +217,6 @@ const rect = card.getBoundingClientRect();
 const index = Number(card.dataset.sectionIndex) + (y > rect.top + rect.height / 2 ? 1 : 0);
 return { kind: "section", index};
 }
-const paneBtn = el.closest("[data-mobile-pane]");
-if (paneBtn && d.type === "shop" && paneBtn.dataset.mobilePane === "build") {
-setMobilePane("build");
-return null;
-}
 const itemsBox = el.closest("[data-section-items]");
 const card = el.closest("[data-section-card]");
 const sectionId = itemsBox?.dataset.sectionItems || card?.dataset.sectionCard;
@@ -254,6 +254,8 @@ function startDrag(e, payload) {
 if (e.pointerType === "mouse" && e.button !== 0) return;
 // タッチはグリップ (⠿) からのみ開始し、通常のスクロール/タップを邪魔しない
 if (e.pointerType === "touch" && !e.target.closest(".drag-handle")) return;
+// スマホのショップはポップアップ表示のため、ドラッグ追加はせずタップ追加に寄せる
+if (e.pointerType === "touch" && payload.type === "shop" && window.innerWidth <= 860) return;
 dragRef.current = {
 ...payload,
 pointerId: e.pointerId,
@@ -313,6 +315,18 @@ window.removeEventListener("pointercancel", onCancel);
 };
 // eslint-disable-next-line react-hooks/exhaustive-deps
 }, []);
+
+useEffect(() => {
+if (!shopOpen) return;
+function onKey(e) { if (e.key === "Escape") setShopOpen(false); }
+window.addEventListener("keydown", onKey);
+const prevOverflow = document.documentElement.style.overflow;
+document.documentElement.style.overflow = "hidden";
+return () => {
+window.removeEventListener("keydown", onKey);
+document.documentElement.style.overflow = prevOverflow;
+};
+}, [shopOpen]);
 
 function clickSuppressed() {
 return Date.now() < suppressClickRef.current;
@@ -569,7 +583,7 @@ onChange={(e) => setImportCode(e.target.value)}
 
 <div className="builder-grid">
 {/* ビルド側 */}
-<section className={`panel build-panel ${mobilePane!== "build"? "pane-hidden-mobile": ""}`}>
+<section className="panel build-panel">
 <h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・移動</span></h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
@@ -741,7 +755,10 @@ onClick={(e) => { e.stopPropagation(); removeItem(item.id);}}
 <span className="item-drop-line" />
 )}
 {section.items.length === 0 && (
-<span className={`section-empty-drop ${drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id? "drop-over": ""}`}>
+<span
+className={`section-empty-drop ${drag?.active && drag.type !== "section" && drag.drop?.sectionId === section.id? "drop-over": ""}`}
+onClick={() => { setTargetSectionId(section.id); setShopOpen(true); }}
+>
 {drag?.active && drag.type !== "section"? "ここにドロップで追加": "ショップからアイテムを追加（ここへドロップでも追加）"}
 </span>
 )}
@@ -825,9 +842,21 @@ placeholder="立ち回りや購入タイミングのメモ"
 </div>
 </section>
 
-{/* ショップ側 */}
-<section className={`panel shop-panel ${mobilePane!== "shop"? "pane-hidden-mobile": ""}`}>
+{/* ショップ側 (スマホではポップアップ表示) */}
+{shopOpen && (
+<div className="shop-backdrop" onClick={() => setShopOpen(false)} aria-hidden="true" />
+)}
+<section
+className={`panel shop-panel ${shopOpen? "shop-open": ""}`}
+role={shopOpen? "dialog": undefined}
+aria-modal={shopOpen? true: undefined}
+aria-label="ショップ"
+>
+<div className="shop-head">
 <h2>ショップ</h2>
+<span className="shop-target">追加先: {targetSection?.title}</span>
+<button className="shop-close" aria-label="ショップを閉じる" onClick={() => setShopOpen(false)}>✕</button>
+</div>
 <div className="shop-tabs">
 {Object.keys(SLOT_LABELS).map((slot) => (
 <button
@@ -940,32 +969,27 @@ onClick={() => setImbue(selectedItem.id, ability.slot)}
 </div>
 </div>
 )}
-
+{shopNotice && <div className="shop-notice" role="status">{shopNotice}</div>}
+<div className="shop-foot">
+<span>{totalSouls.toLocaleString()} souls・{counted.length}/12・アクティブ{activeEntries.length}/4</span>
+<button className="btn btn-primary" onClick={() => setShopOpen(false)}>ビルドに戻る</button>
+</div>
 </section>
 </div>
 
 <div className="mobile-switch">
-<button
-data-mobile-pane="build"
-className={mobilePane === "build"? "selected": ""}
-onClick={() => setMobilePane("build")}
->
-ビルド ({counted.length}/12)
-</button>
-<button
-data-mobile-pane="shop"
-className={mobilePane === "shop"? "selected": ""}
-onClick={() => setMobilePane("shop")}
->
-ショップ
-</button>
 <div className="mobile-summary">
-{totalSouls.toLocaleString()} souls
-<br />
-{counted.length}/12・アクティブ{activeEntries.length}/4
-<br />
-追加先: {targetSection?.title}
+<strong>{totalSouls.toLocaleString()} souls</strong>
+<span>{counted.length}/12・アクティブ{activeEntries.length}/4</span>
+<span>追加先: {targetSection?.title}</span>
 </div>
+<button
+className="mobile-shop-btn"
+onClick={() => setShopOpen(true)}
+aria-haspopup="dialog"
+>
+ショップを開く
+</button>
 </div>
 {drag?.active && (
 <div
