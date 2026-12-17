@@ -566,9 +566,14 @@ body:has(.builder-app) .site-footer { display: none; }
      内部スクロール領域が潰れるため、スマホではビルド欄全体をスクロールさせる */
   .builder-grid { grid-template-rows: minmax(0, 1fr); }
   .builder-grid .panel { padding: 10px; }
-  .build-panel {
+  /* 注意: `.builder-grid .panel { overflow: hidden }` (詳細度 0,2,0) より
+     強いセレクタでないと overflow-y:auto が上書きされて一切スクロールできない。
+     以前 `.build-panel` (0,1,0) で書いていて負けていたのが不具合の原因。
+     flex列のスクロールはiOSで子が潰れることがあるため block に戻す */
+  .builder-grid .panel.build-panel {
+    display: block;
     min-height: 0; height: 100%;
-    overflow-y: auto; overscroll-behavior: contain;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch; touch-action: pan-y;
     scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent;
   }
@@ -625,7 +630,10 @@ body:has(.builder-app) .site-footer { display: none; }
   .shop-tabs { gap: 6px; }
   .shop-tab { flex: 1; padding: 11px 4px; font-size: 14px; }
   .shop-search { padding: 11px 12px; font-size: 16px; }
-  .shop-scroll { min-height: 0; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .shop-panel.shop-open .shop-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  }
   .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; }
   .shop-item { width: auto; min-height: 88px; padding: 8px 3px; font-size: 11px; }
   .shop-item img { width: 44px; height: 44px; }

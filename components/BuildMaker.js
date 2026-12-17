@@ -82,6 +82,7 @@ const [drag, setDrag] = useState(null);
 const dragRef = useRef(null);
 const suppressClickRef = useRef(0);
 const buildScrollRef = useRef(null);
+const buildPanelRef = useRef(null);
 const shopScrollRef = useRef(null);
 const autoScrollRafRef = useRef(null);
 const shopNoticeTimerRef = useRef(null);
@@ -384,9 +385,12 @@ function autoScrollStep() {
 const d = dragRef.current;
 if (!d?.active) { autoScrollRafRef.current = null; return;}
 let scrolled = false;
-for (const ref of [buildScrollRef, shopScrollRef]) {
+for (const ref of [buildPanelRef, buildScrollRef, shopScrollRef]) {
 const box = ref.current;
 if (!box) continue;
+// スマホではビルド欄全体、PCでは内部領域がスクロールする。実際にスクロール可能な箱だけ動かす
+const oy = getComputedStyle(box).overflowY;
+if (oy !== "auto" && oy !== "scroll") continue;
 const r = box.getBoundingClientRect();
 if (d.x < r.left || d.x > r.right) continue;
 const edge = 56;
@@ -737,7 +741,7 @@ onChange={(e) => setImportCode(e.target.value)}
 
 <div className="builder-grid">
 {/* ビルド側 */}
-<section className="panel build-panel">
+<section className="panel build-panel" ref={buildPanelRef}>
 <h2>{hero?.name} のビルド <span className="dnd-hint">⠿ ドラッグで並べ替え・横配置 / 右端ドラッグ・幅ボタンで幅変更</span></h2>
 <div className="summary-bar">
 <span>合計 {totalSouls.toLocaleString()} souls</span>
