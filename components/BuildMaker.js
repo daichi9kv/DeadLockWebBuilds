@@ -5,6 +5,7 @@ import { buildStorage} from "../lib/storage.js";
 import { encodeBuildCode, decodeBuildCode, fetchBuildById} from "../lib/build-code.js";
 import { moveItemEntry, insertItemEntry, reorderSection} from "../lib/build-dnd.js";
 import { trackEvent} from "../lib/analytics.js";
+import { encodeShareParam, decodeShareParam} from "../lib/share-url.js";
 
 const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
 const PRICE_TIERS = [800, 1600, 3200, 6400];
@@ -70,6 +71,24 @@ sections.find((s) => s.id === targetSectionId) || sections[0];
 
 useEffect(() => {
 buildStorage.list().then(setSavedBuilds).catch(() => {});
+// 共有URL (?b=) で開かれたらビルドを読み込み、パラメータはアドレスバーから消す
+// (リロードで編集内容が上書きされないように)
+const param = new URLSearchParams(window.location.search).get("b");
+if (param) {
+decodeShareParam(param)
+.then((data) => {
+loadBuildData(data, null);
+setMessage("共有URLからビルドを読み込みました (未保存のコピーです)。保存ボタンでサイトに保存できます。");
+trackEvent("import_build", { method: "share_url" });
+})
+.catch(() => {
+setError("共有URLを読み込めませんでした。URLが途中で切れていないか確認してください。");
+})
+.finally(() => {
+window.history.replaceState(null, "", window.location.pathname);
+});
+}
+// eslint-disable-next-line react-hooks/exhaustive-deps
 }, []);
 
 // ---- 集計 (任意セクションは数えない) ----
@@ -375,6 +394,16 @@ setError("コピーできませんでした。テキストを選択して手動�
 }
 }
 
+async function copyShareUrl() {
+try {
+const param = await encodeShareParam(currentBuildData());
+const url = `${window.location.origin}${window.location.pathname}?b=${param}`;
+await copyText(url, "共有URLをコピーしました。貼るだけでこのビルドを開けます。", "copy_share_url");
+} catch {
+setError("共有URLを作れませんでした。");
+}
+}
+
 // ---- ゲーム連携 ----
 function generateGameCode() {
 setError("");
@@ -474,6 +503,9 @@ onClick={() => loadBuildData({ name: "無題のビルド", heroId, sections: def
 </button>
 <button className="btn" onClick={() => copyText(buildText(), "ビルドのテキストをコピーしました。", "copy_build_text")}>
 テキストコピー
+</button>
+<button className="btn" onClick={copyShareUrl}>
+共有URLをコピー
 </button>
 <button className="btn" onClick={() => setGameOpen(!gameOpen)} aria-expanded={gameOpen}>
 ゲーム連携
