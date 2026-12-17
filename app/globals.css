@@ -408,6 +408,17 @@ body:has(.builder-app) .site-footer { display: none; }
 .builder-grid .panel h2 { margin-bottom: 8px; padding-bottom: 6px; font-size: 16px; flex: none; }
 .summary-bar { flex: none; padding: 7px 10px; margin-bottom: 8px; gap: 10px; font-size: 13.5px; }
 .investment { flex: none; margin-bottom: 8px; gap: 4px; }
+.stat-totals { flex: none; margin-bottom: 8px; padding: 6px 10px; background: var(--inset); border: 1px solid var(--border-soft); border-radius: 2px; font-size: 12.5px; }
+.stat-totals summary { cursor: pointer; color: var(--brass-light); font-weight: 700; letter-spacing: .03em; }
+.stat-totals-empty { margin: 4px 0 2px; color: var(--muted); }
+.stat-totals-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 5px; }
+.stat-totals-slot { flex: none; width: 58px; font-weight: 700; padding-top: 2px; }
+.stat-totals-slot.weapon { color: var(--weapon); }
+.stat-totals-slot.vitality { color: var(--vitality); }
+.stat-totals-slot.spirit { color: var(--spirit); }
+.stat-totals-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.stat-chip { padding: 1px 7px; border: 1px solid var(--border-soft); border-radius: 2px; background: rgba(201, 162, 75, .07); white-space: nowrap; }
+.stat-chip.negative { color: var(--danger); border-color: rgba(198, 91, 82, .5); }
 .build-scroll, .shop-scroll {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent;

@@ -6,6 +6,7 @@ import { encodeBuildCode, decodeBuildCode, fetchBuildById} from "../lib/build-co
 import { moveItemEntry, insertItemEntry, reorderSection} from "../lib/build-dnd.js";
 import { trackEvent} from "../lib/analytics.js";
 import { encodeShareParam, decodeShareParam} from "../lib/share-url.js";
+import { aggregateStats, formatStatTotal} from "../lib/stat-totals.js";
 
 const SLOT_LABELS = { weapon: "Weapon", vitality: "Vitality", spirit: "Spirit"};
 const PRICE_TIERS = [800, 1600, 3200, 6400];
@@ -105,6 +106,10 @@ return entries;
 }, [sections, itemsById]);
 
 const totalSouls = counted.reduce((sum, { item}) => sum + item.cost, 0);
+const statTotals = useMemo(
+() => aggregateStats(counted.map(({ item}) => item)),
+[counted],
+);
 const activeEntries = counted.filter(({ item}) => item.active);
 const activeLabelByItemId = new Map(
 activeEntries.map(({ item}, i) => [item.id, `アクティブ${i + 1}`]),
@@ -622,6 +627,24 @@ style={{ width: `${Math.min(100, (inv.spent / max) * 100)}%`}}
 );
 })}
 </div>
+
+<details className="stat-totals" open>
+<summary>ステータス合計（任意セクション・条件付き効果・投資ボーナスは含まない）</summary>
+{statTotals.length === 0? (
+<p className="stat-totals-empty">アイテムを入れると合計が表示されます</p>
+): statTotals.map((group) => (
+<div key={group.slot} className="stat-totals-row">
+<span className={`stat-totals-slot ${group.slot}`}>{SLOT_LABELS[group.slot]}</span>
+<span className="stat-totals-chips">
+{group.entries.map((entry) => (
+<span key={`${entry.label}|${entry.unit}`} className={`stat-chip ${entry.value < 0? "negative": ""}`}>
+{formatStatTotal(entry)}
+</span>
+))}
+</span>
+</div>
+))}
+</details>
 
 <div className="build-scroll" ref={buildScrollRef}>
 {sections.map((section, sectionIndex) => (
